@@ -18,9 +18,14 @@ import common  # noqa: E402
 
 
 def get_validator(impl, code_dir):
-    if impl == "v0.2":
-        sys.path.insert(0, common.REPO)
-        import validate as qv  # repo-root validate.py (loads the repo as a package)
+    if impl in ("v0.2", "v0.3"):
+        # v0.2+ expose api.validate; code_dir (default: this checkout) may be a
+        # worktree of an older tag, loaded by path via its own validate.py.
+        root = os.path.abspath(code_dir or common.REPO)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qg_validate_entry", os.path.join(root, "validate.py"))
+        qv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(qv)
         qv.load_package()
         from querygate.api import validate, _parse  # noqa: F401
         return validate, _parse
@@ -33,6 +38,37 @@ def get_validator(impl, code_dir):
         qv.load_package()
         from querygate.api import _parse   # same JSON parsing rules for both impls
         return gatekeeper_v01.make_validate(os.path.abspath(code_dir)), _parse
+    if impl == "rules":
+        # Ablation: the deterministic layer alone (SQLGlot parse + rules), no LLM.
+        root = os.path.abspath(code_dir or common.REPO)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qg_validate_entry", os.path.join(root, "validate.py"))
+        qv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(qv)
+        qv.load_package()
+        from querygate.api import _parse
+        from querygate.tools import rules
+        from querygate.tools.syntax_validator import validate_sql_syntax
+
+        def rules_only(sql):
+            t0 = time.perf_counter()
+            p = validate_sql_syntax(sql)
+            findings = rules.check(sql) if p["valid"] is not False else []
+            level, msgs = rules.verdict(findings)
+            ms = (time.perf_counter() - t0) * 1000
+            if p["valid"] is False:
+                verdict, summary, stage = False, p["message"], "parser"
+            elif level == "invalid":
+                verdict, summary, stage = False, " ".join(msgs), "rules"
+            else:
+                verdict, summary, stage = True, "No deterministic finding.", "rules"
+            warns = msgs if level == "warning" else []
+            return {"isValidSQL": verdict, "warning": bool(verdict and warns), "warnings": warns,
+                    "summary": summary, "stage": stage, "llm_called": False,
+                    "rule_findings": [f.to_dict() for f in findings], "parser_valid": p["valid"],
+                    "latency_ms": {"parser": None, "rules": ms, "llm": None, "total": ms},
+                    "raw_response": None, "output_format": "rules", "output_error": None}
+        return rules_only, _parse
     sys.exit(f"unknown impl {impl}")
 
 
@@ -45,7 +81,10 @@ def run_with_retry(fn, sql, parse, max_retries=6):
                 v, s, fmt, err = parse(r.get("raw_response"))
                 r.update(isValidSQL=v, summary=s, output_format=fmt, output_error=err)
             r["retries"] = attempt
-            r["api_calls"] = attempt + (0 if r.get("stage") is None else 1)
+            if "llm_called" in r:   # v0.3+ / rules-only report whether the LLM ran
+                r["api_calls"] = attempt + (1 if r["llm_called"] else 0)
+            else:
+                r["api_calls"] = attempt + (0 if r.get("stage") is None else 1)
             return r
         except Exception as e:
             msg = str(e)
@@ -63,7 +102,7 @@ def run_with_retry(fn, sql, parse, max_retries=6):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--impl", required=True, choices=["v0.1", "v0.2"])
+    ap.add_argument("--impl", required=True, choices=["v0.1", "v0.2", "v0.3", "rules"])
     ap.add_argument("--code-dir")
     ap.add_argument("--split", default="all")
     ap.add_argument("--runs", type=int, default=3)

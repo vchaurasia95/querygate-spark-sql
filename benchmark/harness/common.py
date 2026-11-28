@@ -30,9 +30,11 @@ def load_queries(split="all"):
         meta["sql"] = " ".join(body).strip().rstrip(";")
         meta["path"] = os.path.relpath(path, BENCH).replace("\\", "/")
         out.append(meta)
-    if split != "all":
+    if split == "dev60":  # v0.3 development set: pilot dev + v0.2 held-out
+        out = [q for q in out if q.get("split") in ("dev", "heldout")]
+    elif split != "all":
         out = [q for q in out if q.get("split") == split]
-    order = {"dev": 0, "heldout": 1}
+    order = {"dev": 0, "heldout": 1, "heldout2": 2}
     return sorted(out, key=lambda q: (order.get(q.get("split"), 9), q["id"]))
 
 
