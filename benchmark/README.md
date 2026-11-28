@@ -28,9 +28,10 @@ Each `.sql` file holds one query preceded by `-- key: value` header lines:
 | field | meaning |
 |---|---|
 | id | unique query id (file name) |
-| split | `dev` (pilot queries, used to fix the prompt) or `heldout` (never used for tuning) |
+| split | `dev` (pilot queries), `heldout` (v0.2 held-out; part of the dev set since v0.3) or `heldout2` (v0.3 held-out, never used for tuning) |
 | category | fault category, or `valid_control` / `near_miss_valid` |
 | label | `faulty` or `valid`: the author's expectation for Spark with ANSI on |
+| failure_kind | faulty only (heldout2): `deterministic` or `data_dependent` |
 | intended_fault | what is wrong, in words (or `none`) |
 | fault_token | `|`-separated tokens that a good error message should mention (case-insensitive) |
 | expected_ansi_on / expected_ansi_off | expected Spark outcome: `PARSE_FAIL`, `ANALYSIS_FAIL`, `RUNTIME_FAIL` or `OK` |

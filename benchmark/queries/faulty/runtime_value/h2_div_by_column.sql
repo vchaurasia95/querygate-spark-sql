@@ -1,0 +1,11 @@
+-- id: h2_div_by_column
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: data_dependent
+-- intended_fault: divisor is 0
+-- fault_token: /|divisor|zero
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: OK
+-- notes: ANSI-off silent NULL
+SELECT pay_id, total / divisor AS per_unit FROM payments

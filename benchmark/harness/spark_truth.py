@@ -55,6 +55,15 @@ def make_spark():
           datetime.datetime(2025, 7, 14, 10, 0, 0))],
         "event_id INT, user_id INT, ts_str STRING, payload STRING, amount_str STRING, "
         "tags STRING, created_at TIMESTAMP").createOrReplaceTempView("events")
+    # heldout2: one row whose values trigger data-dependent runtime faults
+    # ('abc' in a numeric string, zero divisor, INT max, 1-element array with
+    # an out-of-range index, dd/MM/yyyy date string).
+    spark.createDataFrame(
+        [(1, "abc 12", "abc", 10.0, 0, 2147483647, [1], 5, "31/12/2025",
+          datetime.datetime(2025, 7, 14, 10, 0, 0))],
+        "pay_id INT, note STRING, amount_str STRING, total DOUBLE, divisor INT, qty INT, "
+        "items ARRAY<INT>, pos INT, created_str STRING, created_ts TIMESTAMP"
+    ).createOrReplaceTempView("payments")
     return spark
 
 

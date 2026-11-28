@@ -1,0 +1,11 @@
+-- id: h2_to_date_mismatch
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: data_dependent
+-- intended_fault: created_str '31/12/2025' does not match yyyy-MM-dd
+-- fault_token: to_date|created_str|format
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: OK
+-- notes: ANSI-off silent NULL
+SELECT to_date(created_str, 'yyyy-MM-dd') AS d FROM payments

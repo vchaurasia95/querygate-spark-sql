@@ -1,0 +1,11 @@
+-- id: h2_array_index_column
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: data_dependent
+-- intended_fault: index pos = 5 is past the end of a 1-element array
+-- fault_token: items|pos|index
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: OK
+-- notes: ANSI-off silent NULL
+SELECT items[pos] AS picked FROM payments

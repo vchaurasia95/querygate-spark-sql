@@ -1,0 +1,11 @@
+-- id: h2_element_at_zero
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: deterministic
+-- intended_fault: element_at index 0 is invalid (SQL arrays start at 1)
+-- fault_token: element_at|0|index
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: RUNTIME_FAIL
+-- notes: exact stage uncertain
+SELECT element_at(items, 0) AS first_item FROM payments

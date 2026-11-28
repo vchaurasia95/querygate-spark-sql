@@ -1,0 +1,11 @@
+-- id: h2_from_without_table
+-- split: heldout2
+-- category: grammar
+-- label: faulty
+-- failure_kind: deterministic
+-- intended_fault: FROM is followed by WHERE with no table
+-- fault_token: from|where
+-- expected_ansi_on: ANALYSIS_FAIL
+-- expected_ansi_off: ANALYSIS_FAIL
+-- notes: Spark parses WHERE as a table name here and fails at analysis
+SELECT id, name FROM WHERE age > 3
