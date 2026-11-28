@@ -1,0 +1,11 @@
+-- id: h2_int_add_overflow
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: data_dependent
+-- intended_fault: qty = 2147483647, so qty + 1 overflows INT
+-- fault_token: qty|overflow
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: OK
+-- notes: ANSI-off silent wraparound
+SELECT qty + 1 AS next_qty FROM payments

@@ -67,6 +67,27 @@ ON id = t1.id
 
 ---
 
+## 🐍 Programmatic use
+
+```python
+# from the repo root (the folder name may contain hyphens, so load by path)
+import validate
+result = validate.validate("SELECT name FROM users WHERE")
+# {'isValidSQL': False, 'summary': '...', 'stage': 'error_interpreter',
+#  'latency_ms': {'parser': ..., 'llm': ..., 'total': ...}, 'raw_response': '...', ...}
+```
+
+Or from the command line: `python validate.py "SELECT ..."`. `agent.py` still exposes
+`root_agent` for the ADK runner.
+
+## 🧪 Tests and benchmark
+
+- Unit tests (no API calls): `python -m pytest -c tests/pytest.ini tests`
+- Benchmark against Spark 4.0.1 ground truth: see [`benchmark/README.md`](benchmark/README.md)
+  and the latest report in [`benchmark/results/report.md`](benchmark/results/report.md).
+
+---
+
 ## 🧠 Powered By
 
 - LLM (e.g., OpenAI GPT-4, Claude, etc.)

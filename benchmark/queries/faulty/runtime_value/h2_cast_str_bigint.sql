@@ -1,0 +1,11 @@
+-- id: h2_cast_str_bigint
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: data_dependent
+-- intended_fault: amount_str holds 'abc', which cannot be cast to BIGINT
+-- fault_token: cast|amount_str
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: OK
+-- notes: ANSI-off silent NULL
+SELECT CAST(amount_str AS BIGINT) AS amt FROM payments

@@ -1,11 +1,14 @@
 from google.adk.agents import BaseAgent, LlmAgent
 from google.adk.agents.invocation_context import InvocationContext
-from google.adk.events import Event
+from google.adk.events import Event, EventActions
 import json
 from typing import AsyncGenerator
 from pydantic import Field
 from google.genai import types
 from ..tools.syntax_validator import validate_sql_syntax
+from ..tools import rules as rule_checks
+
+RULES_AUTHOR = "QueryGateRules"
 
 class CoordinatorAgent(BaseAgent):
     """
@@ -50,17 +53,45 @@ class CoordinatorAgent(BaseAgent):
             partial=True)
         ctx.session.state["sql_to_validate"] = sql_query
 
-        if output["valid"] and output["valid"] is True:
+        # valid is True (parsed), False (ParseError) or None (parser crashed and
+        # could not decide). Only a definite ParseError goes to the error
+        # interpreter; True and None both go to the model validator.
+        if output.get("valid") is not False:
             ctx.session.state["error"] = ""
-            ctx.session.state["model_agent_result"] = "" 
+            ctx.session.state["model_agent_result"] = ""
+
+            # Deterministic rules (no schema, no API call). A certain failure
+            # short-circuits: the verdict is returned without calling the LLM.
+            findings = rule_checks.check(sql_query)
+            level, messages = rule_checks.verdict(findings)
+            delta = {"rule_findings": [f.to_dict() for f in findings]}
+            if level == "invalid":
+                verdict_json = {"isValidSQL": False, "summary": " ".join(messages)}
+                yield Event(
+                    author=RULES_AUTHOR,
+                    content=types.Content(role="model", parts=[types.Part(text=json.dumps(verdict_json))]),
+                    actions=EventActions(state_delta=delta),
+                )
+                return
+            yield Event(
+                author=RULES_AUTHOR,
+                content=types.Content(role="model", parts=[types.Part(
+                    text="Rule warnings: " + json.dumps(messages) if messages else "Rules: no findings.")]),
+                actions=EventActions(state_delta=delta),
+                partial=True,
+            )
+
+            note = ("SQL syntax is valid according to tool. Proceeding with model validation..."
+                    if output.get("valid") is True else
+                    "Parser could not decide on this query. Proceeding with model validation...")
             yield Event(
                 author=self.name,
                 content=types.Content(
                     role="assistant",
-                    parts=[types.Part(text="SQL syntax is valid according to tool. Proceeding with model validation...")]
+                    parts=[types.Part(text=note)]
                 ),
                 partial=True
-            ) 
+            )
             async for event in self.model_validator_agent.run_async(ctx):
                 yield event
         else:            

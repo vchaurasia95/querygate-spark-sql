@@ -1,0 +1,11 @@
+-- id: h2_unix_ts_letter_n
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: deterministic
+-- intended_fault: pattern letter N is not supported
+-- fault_token: unix_timestamp|n|pattern
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: RUNTIME_FAIL
+-- notes: exact stage uncertain
+SELECT unix_timestamp(created_str, 'dd/MM/yyyy N') AS u FROM payments

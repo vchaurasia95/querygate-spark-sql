@@ -1,0 +1,11 @@
+-- id: h2_cast_str_date
+-- split: heldout2
+-- category: runtime_value
+-- label: faulty
+-- failure_kind: data_dependent
+-- intended_fault: '31/12/2025' is not a valid DATE string
+-- fault_token: cast|created_str|date
+-- expected_ansi_on: RUNTIME_FAIL
+-- expected_ansi_off: OK
+-- notes: ANSI-off silent NULL
+SELECT CAST(created_str AS DATE) AS d FROM payments

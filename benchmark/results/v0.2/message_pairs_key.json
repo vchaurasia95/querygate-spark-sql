@@ -1,0 +1,162 @@
+{
+  "pair_01": {
+    "id": "agg_no_groupby",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_02": {
+    "id": "ambig_on",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_03": {
+    "id": "and_ampamp",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_04": {
+    "id": "array_mixed",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_05": {
+    "id": "bad_regex",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_06": {
+    "id": "bad_timestamp",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_07": {
+    "id": "cast_abc_int",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_08": {
+    "id": "div_zero",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_09": {
+    "id": "invalid_date",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_10": {
+    "id": "join_no_on",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_11": {
+    "id": "map_odd",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_12": {
+    "id": "select_alias_where",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_13": {
+    "id": "tinyint_overflow",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_14": {
+    "id": "window_in_where",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_15": {
+    "id": "h_agg_in_where",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_16": {
+    "id": "h_alias_in_join_on",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_17": {
+    "id": "h_case_no_end",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_18": {
+    "id": "h_cast_col_int",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_19": {
+    "id": "h_date_format_bad_letter",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_20": {
+    "id": "h_div_zero_col",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_21": {
+    "id": "h_double_where",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_22": {
+    "id": "h_element_at_oob",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_23": {
+    "id": "h_int_overflow_col",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_24": {
+    "id": "h_nested_agg",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_25": {
+    "id": "h_nonagg_col",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_26": {
+    "id": "h_order_before_group",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_27": {
+    "id": "h_regexp_col_bad_pattern",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_28": {
+    "id": "h_round_arity",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_29": {
+    "id": "h_to_date_col",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  },
+  "pair_30": {
+    "id": "h_trailing_comma",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_31": {
+    "id": "h_unbalanced_paren",
+    "A": "querygate_v0.2",
+    "B": "spark"
+  },
+  "pair_32": {
+    "id": "h_union_col_count",
+    "A": "spark",
+    "B": "querygate_v0.2"
+  }
+}
