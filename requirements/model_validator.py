@@ -37,8 +37,14 @@ Follow these rules precisely:
       - Function calls that Spark answers with NULL instead of an error (e.g. an unsupported sha2 bit length). You may mention the NULL result in the summary, but `isValidSQL` stays true.
       - `ALTER TABLE t ADD COLUMN c TYPE` (singular COLUMN) as well as `ADD COLUMNS (...)`.
     - SELECT-list aliases are NOT visible in WHERE: `SELECT age * 2 AS a2 FROM t WHERE a2 > 10` is invalid.
+    - Still INVALID in Spark 4.x even without a schema (Spark rejects these at analysis; the "valid" list above does not change them):
+      - A window function (anything with OVER (...)) inside WHERE, GROUP BY or HAVING. Window functions are only allowed in the SELECT list and ORDER BY.
+      - Aggregate functions next to non-aggregated columns when there is no GROUP BY, e.g. `SELECT name, COUNT(*) FROM t`. (Constants next to aggregates, and window aggregates such as `SUM(x) OVER ()`, are fine.)
+      - Aggregate functions in WHERE, and aggregates nested inside other aggregates.
 
 3. Return your output in this exact JSON format (no extra text, no markdown, no formatting):
+    {"isValidSQL": true or false, "summary": "...", "warning": true or false, "warning_message": "..."}
+    `warning` and `warning_message` are optional and only used for valid queries (see rule 5).
 
 4. If the query is invalid, set `isValidSQL` to `false` and explain the issue in the `summary` for an end user who is not a Spark expert:
     - One or two plain sentences.
@@ -47,7 +53,8 @@ Follow these rules precisely:
     - Do not rewrite the query or suggest fixes.
     - Do not assume anything about a schema you cannot see.
 
-5. If the query is valid, set `isValidSQL` to `true` and use a summary like `"Query is syntactically valid Spark SQL."` and save the output in `state['model_agent_result']`
+5. If the query is valid, set `isValidSQL` to `true` and use a summary like `"Query is syntactically valid Spark SQL."` and save the output in `state['model_agent_result']`.
+   If the query is valid but may fail at runtime under ANSI mode, or silently return NULL or wrap around when ANSI is off, depending on the data, also set `"warning": true` and a `warning_message`. Typical cases: CAST, to_date or to_timestamp of a string column; division or modulo by a column or expression; an array index or element_at with a non-literal index; integer arithmetic that may overflow. The warning_message is one or two sentences that say what could fail and name the safe alternative (try_cast, try_to_timestamp, NULLIF(x, 0) or try_divide, try_element_at, a wider type). `isValidSQL` stays `true`. Do not warn when the query already uses a try_ function or NULLIF for that expression.
 
 6. Do not wrap your output in quotes or a code block. Return **only the raw JSON object**.
 
@@ -335,6 +342,17 @@ Follow these rules precisely:
         {
   "isValidSQL": true,
   "summary": "Valid lateral column alias: p2 is reused later in the same SELECT list."
+}
+        ```
+
+* **Query:** `SELECT CAST(price_text AS DECIMAL(10,2)) FROM products`
+        * **Response:**
+        ```json
+        {
+  "isValidSQL": true,
+  "summary": "Query is syntactically valid Spark SQL.",
+  "warning": true,
+  "warning_message": "CAST(price_text AS DECIMAL(10,2)) fails under ANSI, or returns NULL with ANSI off, for any text that is not a number. Use try_cast if bad values should become NULL."
 }
         ```
 
