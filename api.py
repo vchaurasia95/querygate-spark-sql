@@ -119,11 +119,14 @@ async def validate_async(sql: str, model: str = pipeline.MODEL,
     obj, fmt, err = _parse_obj(final_text)
     verdict = _truthy(obj["isValidSQL"]) if obj else None
     warnings = [f["message"] for f in findings if f["severity"] == "warning"]
-    # Rule warnings are precise; the LLM's warning is used only when no rule
-    # produced one (avoids two messages about the same expression).
-    if obj and verdict and not warnings and _truthy(obj.get("warning", False)):
+    # Rule warnings come first. The LLM's warning is added unless it repeats a
+    # rule finding (it mentions a token a rule already flagged); it may point at
+    # a different problem, such as a semantic hazard the rules cannot see.
+    if obj and verdict and _truthy(obj.get("warning", False)):
         llm_warning = obj.get("warning_message") or obj.get("summary")
-        if llm_warning:
+        rule_tokens = [str(f.get("token", "")).lower() for f in findings if f["severity"] == "warning"]
+        duplicate = any(t and len(t) > 2 and t in (llm_warning or "").lower() for t in rule_tokens)
+        if llm_warning and not duplicate:
             warnings.append(llm_warning)
     stage = _STAGES.get(author)
     parser = timing.get("parser", {})

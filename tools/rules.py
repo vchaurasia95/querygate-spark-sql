@@ -355,7 +355,10 @@ def _token_checks(sql):
                                      "fails under ANSI and wraps around with ANSI off. Cast to a wider type "
                                      "(BIGINT or DECIMAL) or use try_cast.", typ))
         # string parsing of non-literals
-        if c.name in STRING_PARSE_FUNCS and c.args and not _is_literal(c.args[0]):
+        # only with an explicit format (or to_number): a one-argument to_date /
+        # to_timestamp is usually applied to a timestamp column and cannot fail
+        if c.name in STRING_PARSE_FUNCS and c.args and not _is_literal(c.args[0]) \
+                and (len(c.args) >= 2 or c.name == "TO_NUMBER"):
             alt = "try_to_timestamp" if c.name != "TO_NUMBER" else "try_to_number"
             f.append(Finding("parse_may_fail", "warning",
                              f"{c.name.lower()}({_text(c.args[0])}, ...) fails at runtime under ANSI (or returns "
@@ -397,7 +400,9 @@ def _token_checks(sql):
                                  "returns NULL with it off.", f"{op} {nxt.text}"))
             continue
         divisor = _operand(tokens, i + 1)
-        if divisor and not _guarded(divisor) and not _is_literal(divisor):
+        # COUNT(...) is 0 only for a global aggregate over no rows: too noisy to warn
+        is_count = bool(divisor) and divisor[0].text.upper() == "COUNT"
+        if divisor and not is_count and not _guarded(divisor) and not _is_literal(divisor):
             f.append(Finding("division_may_fail", "warning",
                              f"'{op} {_text(divisor)}' fails under ANSI (or returns NULL with ANSI off) when "
                              f"{_text(divisor)} is 0. Guard it with NULLIF({_text(divisor)}, 0) or use "

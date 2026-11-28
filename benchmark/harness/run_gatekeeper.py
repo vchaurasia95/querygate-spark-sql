@@ -112,7 +112,11 @@ def main():
 
     common.load_env_file()
     fn, parse = get_validator(a.impl, a.code_dir)
-    queries = common.load_queries(a.split)
+    if a.split in ("heldout3", "wrong_dev"):
+        import wrong_answer_truth  # wrong-answer splits have their own loader
+        queries = wrong_answer_truth.load_wrong_answer(a.split)
+    else:
+        queries = common.load_queries(a.split)
     os.makedirs(a.out, exist_ok=True)
     path = os.path.join(a.out, "gatekeeper.jsonl")
     done = set()
