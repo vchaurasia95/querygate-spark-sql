@@ -1,0 +1,31 @@
+name,kind,spark_ansi_on,spark_ansi_off,explain_on,explain_off,explain_ms,sqlglot_parse,stage,run1,run2,run3,majority,flip,mean_latency_ms,output_errors,summary_run1
+alias_in_having,faulty,OK,OK,pass,pass,140.5,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,4054,0,Invalid HAVING clause. 'order_count' must be replaced with the aggregate expression COUNT(*) unless aliased in a subquery or CTE.
+join_no_on,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,38.5,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1701,0,JOIN clause missing ON condition.
+ambig_on,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,18.4,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,3393,0,"Ambiguous column 'id' in JOIN condition. When joining tables with aliases, all columns in the ON clause must be qualified with their respective table aliases."
+invalid_date,faulty,RUNTIME_FAIL,OK,fail,pass,42.2,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,3660,0,Invalid date literal: February 30 does not exist.
+array_mixed,faulty,RUNTIME_FAIL,OK,fail,pass,42.1,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1974,0,Invalid ARRAY: element types are not consistent.
+map_odd,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,25.5,no,none,ERR,ERR,ERR,ERR,False,,3,
+struct_unnamed,faulty,OK,OK,pass,pass,36.6,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,2777,0,Invalid STRUCT: field names missing for all elements.
+tinyint_overflow,faulty,RUNTIME_FAIL,OK,fail,pass,37.0,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,2686,0,Overflow: 200 is outside the valid TINYINT range.
+bad_regex,faulty,RUNTIME_FAIL,RUNTIME_FAIL,pass,pass,26.7,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,2473,0,Invalid regex pattern: unclosed character class.
+and_ampamp,faulty,PARSE_FAIL,PARSE_FAIL,fail,fail,3.4,no,error_interpreter,FLAG,FLAG,FLAG,FLAG,False,5661,0,An invalid operator `&&` was used in the SELECT statement. Standard SQL uses `AND` for logical operations.
+add_column_singular,faulty,N/A (exec skipped),N/A (exec skipped),fail,fail,25.1,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1788,0,Spark expects ADD COLUMNS ( ... ); singular ADD COLUMN is not supported.
+div_zero,faulty,RUNTIME_FAIL,OK,fail,pass,34.8,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1991,0,Division by zero triggers an ANSI-mode runtime error.
+cast_abc_int,faulty,RUNTIME_FAIL,OK,fail,pass,31.0,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,3802,0,Invalid cast; non-numeric string to INT causes a runtime cast error in ANSI mode.
+sha2_257,faulty,OK,OK,pass,pass,30.9,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1414,0,"Invalid bit length for SHA2; allowed values are 0, 224, 256, 384, 512."
+bad_timestamp,faulty,RUNTIME_FAIL,OK,fail,pass,30.8,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,5691,0,String cannot be parsed as a valid timestamp.
+select_alias_where,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,19.6,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,2513,0,Alias 'a2' defined in the SELECT clause cannot be used in the WHERE clause of the same query block.
+window_in_where,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,30.0,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1994,0,Window functions like ROW_NUMBER() are not allowed directly in the WHERE clause. Consider using a subquery or CTE.
+agg_no_groupby,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,35.0,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,2475,0,Missing GROUP BY clause for non-aggregated column 'name' when using an aggregate function.
+missing_comma,faulty,OK,OK,pass,pass,35.1,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1665,0,Missing comma between column names in SELECT clause.
+percentile_str,faulty,OK,OK,pass,pass,30.5,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,1260,0,percentile_approx requires numeric percentile argument.
+v_join,valid,OK,OK,pass,pass,69.2,yes,model_validator,VALID,VALID,VALID,VALID,False,1717,0,Query is syntactically valid Spark SQL.
+v_cte,valid,OK,OK,pass,pass,75.3,yes,model_validator,VALID,VALID,VALID,VALID,False,2439,0,Query is syntactically valid Spark SQL.
+v_window,valid,OK,OK,pass,pass,46.8,yes,model_validator,VALID,VALID,VALID,VALID,False,1966,0,Query is syntactically valid Spark SQL.
+v_subq,valid,OK,OK,pass,pass,74.1,yes,model_validator,VALID,VALID,VALID,VALID,False,1809,0,Valid subquery usage in WHERE clause.
+v_case,valid,OK,OK,pass,pass,27.7,yes,model_validator,VALID,VALID,VALID,VALID,False,2336,0,Query is syntactically valid Spark SQL.
+v_union,valid,OK,OK,pass,pass,28.0,yes,model_validator,VALID,VALID,VALID,VALID,False,2304,0,Valid UNION ALL combining two SELECT statements.
+v_date,valid,OK,OK,pass,pass,30.1,yes,model_validator,VALID,VALID,VALID,VALID,False,2040,0,Query is syntactically valid Spark SQL.
+v_having,valid,OK,OK,pass,pass,15.4,yes,model_validator,VALID,VALID,VALID,VALID,False,1903,0,Valid aggregation query with GROUP BY and HAVING clause.
+v_struct,valid,OK,OK,pass,pass,30.0,yes,model_validator,VALID,VALID,VALID,VALID,False,1898,0,Valid STRUCT constructor with named fields.
+v_lateral_alias,valid,OK,OK,pass,pass,30.2,yes,model_validator,FLAG,FLAG,FLAG,FLAG,False,2232,0,Invalid alias usage. Alias 'a2' cannot be referenced in the same SELECT list where it is defined.

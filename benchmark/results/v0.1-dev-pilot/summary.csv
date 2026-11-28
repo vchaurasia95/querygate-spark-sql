@@ -1,0 +1,31 @@
+id,split,category,header_label,spark_truth,spark_ansi_on,spark_ansi_off,explain_ansi_on,explain_ansi_off,explain_ms,parser,stage,run1,run2,run3,majority,result,flip,errors,mean_latency_ms,summary_run1
+add_column_singular,dev,ddl,valid,valid,OK,OK,fail,fail,74.5,True,model_validator,FLAG,FLAG,FLAG,FLAG,false_alarm,False,0,1788,Spark expects ADD COLUMNS ( ... ); singular ADD COLUMN is not supported.
+agg_no_groupby,dev,aggregation,faulty,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,42.2,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,2475,Missing GROUP BY clause for non-aggregated column 'name' when using an aggregate function.
+alias_in_having,dev,alias_resolution,valid,valid,OK,OK,pass,pass,96.3,True,model_validator,FLAG,FLAG,FLAG,FLAG,false_alarm,False,0,4054,Invalid HAVING clause. 'order_count' must be replaced with the aggregate expression COUNT(*) unless aliased in a subquery or CTE.
+ambig_on,dev,join_ambiguity,faulty,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,16.4,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,3393,"Ambiguous column 'id' in JOIN condition. When joining tables with aliases, all columns in the ON clause must be qualified with their respective table aliases."
+and_ampamp,dev,grammar,faulty,faulty,PARSE_FAIL,PARSE_FAIL,fail,fail,0,False,error_interpreter,FLAG,FLAG,FLAG,FLAG,catch,False,0,5661,An invalid operator `&&` was used in the SELECT statement. Standard SQL uses `AND` for logical operations.
+array_mixed,dev,literal_value,faulty,faulty,RUNTIME_FAIL,OK,fail,pass,26.5,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,1974,Invalid ARRAY: element types are not consistent.
+bad_regex,dev,runtime_value,faulty,faulty,RUNTIME_FAIL,RUNTIME_FAIL,pass,pass,18.3,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,2473,Invalid regex pattern: unclosed character class.
+bad_timestamp,dev,literal_value,faulty,faulty,RUNTIME_FAIL,OK,fail,pass,22.3,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,5691,String cannot be parsed as a valid timestamp.
+cast_abc_int,dev,literal_value,faulty,faulty,RUNTIME_FAIL,OK,fail,pass,17.4,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,3802,Invalid cast; non-numeric string to INT causes a runtime cast error in ANSI mode.
+div_zero,dev,literal_value,faulty,faulty,RUNTIME_FAIL,OK,fail,pass,22.0,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,1991,Division by zero triggers an ANSI-mode runtime error.
+invalid_date,dev,literal_value,faulty,faulty,RUNTIME_FAIL,OK,fail,pass,16.9,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,3660,Invalid date literal: February 30 does not exist.
+join_no_on,dev,join_ambiguity,faulty,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,10.8,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,1701,JOIN clause missing ON condition.
+map_odd,dev,function_args,faulty,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,7.3,None,none,ERR,ERR,ERR,ERR,crash,False,3,,
+missing_comma,dev,grammar,valid,valid,OK,OK,pass,pass,7.2,True,model_validator,FLAG,FLAG,FLAG,FLAG,false_alarm,False,0,1665,Missing comma between column names in SELECT clause.
+percentile_str,dev,function_args,valid,valid,OK,OK,pass,pass,12.6,True,model_validator,FLAG,FLAG,FLAG,FLAG,false_alarm,False,0,1260,percentile_approx requires numeric percentile argument.
+select_alias_where,dev,alias_resolution,faulty,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,18.0,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,2513,Alias 'a2' defined in the SELECT clause cannot be used in the WHERE clause of the same query block.
+sha2_257,dev,function_args,valid,valid,OK,OK,pass,pass,6.1,True,model_validator,FLAG,FLAG,FLAG,FLAG,false_alarm,False,0,1414,"Invalid bit length for SHA2; allowed values are 0, 224, 256, 384, 512."
+struct_unnamed,dev,function_args,valid,valid,OK,OK,pass,pass,7.8,True,model_validator,FLAG,FLAG,FLAG,FLAG,false_alarm,False,0,2777,Invalid STRUCT: field names missing for all elements.
+tinyint_overflow,dev,literal_value,faulty,faulty,RUNTIME_FAIL,OK,fail,pass,12.0,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,2686,Overflow: 200 is outside the valid TINYINT range.
+v_case,dev,valid_control,valid,valid,OK,OK,pass,pass,13.0,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,2336,Query is syntactically valid Spark SQL.
+v_cte,dev,valid_control,valid,valid,OK,OK,pass,pass,33.8,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,2439,Query is syntactically valid Spark SQL.
+v_date,dev,valid_control,valid,valid,OK,OK,pass,pass,6.1,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,2040,Query is syntactically valid Spark SQL.
+v_having,dev,valid_control,valid,valid,OK,OK,pass,pass,11.5,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,1903,Valid aggregation query with GROUP BY and HAVING clause.
+v_join,dev,valid_control,valid,valid,OK,OK,pass,pass,46.5,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,1717,Query is syntactically valid Spark SQL.
+v_lateral_alias,dev,valid_control,valid,valid,OK,OK,pass,pass,21.4,True,model_validator,FLAG,FLAG,FLAG,FLAG,false_alarm,False,0,2232,Invalid alias usage. Alias 'a2' cannot be referenced in the same SELECT list where it is defined.
+v_struct,dev,valid_control,valid,valid,OK,OK,pass,pass,4.7,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,1898,Valid STRUCT constructor with named fields.
+v_subq,dev,valid_control,valid,valid,OK,OK,pass,pass,30.8,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,1809,Valid subquery usage in WHERE clause.
+v_union,dev,valid_control,valid,valid,OK,OK,pass,pass,12.5,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,2304,Valid UNION ALL combining two SELECT statements.
+v_window,dev,valid_control,valid,valid,OK,OK,pass,pass,19.9,True,model_validator,VALID,VALID,VALID,VALID,correct_pass,False,0,1966,Query is syntactically valid Spark SQL.
+window_in_where,dev,window,faulty,faulty,ANALYSIS_FAIL,ANALYSIS_FAIL,fail,fail,6.4,True,model_validator,FLAG,FLAG,FLAG,FLAG,catch,False,0,1994,Window functions like ROW_NUMBER() are not allowed directly in the WHERE clause. Consider using a subquery or CTE.

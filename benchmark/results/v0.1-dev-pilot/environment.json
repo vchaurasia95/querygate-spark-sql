@@ -1,0 +1,11 @@
+{
+  "impl": "v0.1",
+  "source": "v0.1 pilot run (querygate-pilot/gatekeeper.py: tag v0.1-baseline code with agents rebuilt using the intended generation config), records copied into the benchmark schema",
+  "model": "gemini-2.5-flash",
+  "runs": 3,
+  "split": "dev",
+  "generation_config": {"temperature": 0.0, "top_p": 0.9, "top_k": 1, "response_mime_type": "application/json"},
+  "python": "3.11.9",
+  "packages": {"pyspark": "4.0.1", "sqlglot": "30.35.0", "google-adk": "2.15.1", "google-genai": "2.34.0", "python-dotenv": "1.2.4"},
+  "notes": "The first 18 run-1 records were collected on the free tier before billing was enabled; one 429 record was dropped and re-run."
+}
