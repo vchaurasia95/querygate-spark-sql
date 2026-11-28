@@ -1,5 +1,7 @@
 # Spark SQL Syntax Validator (LLM-Powered)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24633580.svg)](https://doi.org/10.5281/zenodo.24633580)
+
 This project is a strict, schema-agnostic **Spark SQL grammar validator** powered by a Large Language Model (LLM). It validates Spark SQL queries for **syntactic correctness only** — without making any assumptions about schema, table names, column names, or data types.
 
 ---
@@ -93,6 +95,12 @@ Or from the command line: `python validate.py "SELECT ..."`. `agent.py` still ex
 - LLM (e.g., OpenAI GPT-4, Claude, etc.)
 - Spark SQL grammar rules embedded in the prompt
 - Python-based orchestration
+
+---
+
+## 📖 Citation
+
+If you use QueryGate or its benchmark, please cite it via the DOI above (see [CITATION.cff](CITATION.cff)).
 
 ---
 
