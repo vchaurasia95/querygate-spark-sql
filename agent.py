@@ -10,12 +10,13 @@ from google.adk.events import Event
 from pydantic import BaseModel, Field
 import logging
 from google.genai import types
-from vertexai.generative_models import GenerationConfig
 from google.adk.models.google_llm import Gemini
 
 from .requirements import model_validator
 
-validation_generation_config = GenerationConfig(
+# Must be a google.genai GenerateContentConfig: a vertexai GenerationConfig is
+# silently coerced by ADK into an empty config, dropping every setting below.
+validation_generation_config = types.GenerateContentConfig(
     temperature=0.0,             # For strict, deterministic output
     top_p=0.9,                   # To reduce randomness
     top_k=1,                     # To further reduce randomness
@@ -46,6 +47,7 @@ error_interpreter_agent = LlmAgent(
     model="gemini-2.5-flash",
     instruction= error_interpreter.ERROR_INTERPRETER_PROMPT,
     description="Strict error interpreter for SQL syntax errors. Analyzes provided SQL query and error message, returning only structured JSON output with clear syntax error explanation.",
+    generate_content_config = validation_generation_config,
 )
 
 
