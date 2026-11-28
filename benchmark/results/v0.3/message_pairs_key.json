@@ -1,0 +1,146 @@
+{
+  "pair_01": {
+    "id": "h2_agg_bare_col",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "invalid"
+  },
+  "pair_02": {
+    "id": "h2_alias_where_amt",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_03": {
+    "id": "h2_array_index_column",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "warning"
+  },
+  "pair_04": {
+    "id": "h2_cast_str_bigint",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "warning"
+  },
+  "pair_05": {
+    "id": "h2_cast_str_date",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "warning"
+  },
+  "pair_06": {
+    "id": "h2_create_missing_comma",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_07": {
+    "id": "h2_date_format_week",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "invalid"
+  },
+  "pair_08": {
+    "id": "h2_div_by_column",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "warning"
+  },
+  "pair_09": {
+    "id": "h2_element_at_zero",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_10": {
+    "id": "h2_from_without_table",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_11": {
+    "id": "h2_having_ungrouped",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "invalid"
+  },
+  "pair_12": {
+    "id": "h2_in_list_unclosed",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "invalid"
+  },
+  "pair_13": {
+    "id": "h2_int_add_overflow",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "valid"
+  },
+  "pair_14": {
+    "id": "h2_join_ambiguous_name",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "valid"
+  },
+  "pair_15": {
+    "id": "h2_mod_by_column",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "warning"
+  },
+  "pair_16": {
+    "id": "h2_order_by_empty",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_17": {
+    "id": "h2_regexp_replace_dangling",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_18": {
+    "id": "h2_rlike_open_bracket",
+    "A": "querygate_v0.3",
+    "B": "spark",
+    "querygate_outcome": "invalid"
+  },
+  "pair_19": {
+    "id": "h2_to_date_mismatch",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "warning"
+  },
+  "pair_20": {
+    "id": "h2_unix_ts_letter_n",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_21": {
+    "id": "h2_unknown_qualifier",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_22": {
+    "id": "h2_using_missing_col",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "valid"
+  },
+  "pair_23": {
+    "id": "h2_window_in_groupby",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  },
+  "pair_24": {
+    "id": "h2_window_in_having",
+    "A": "spark",
+    "B": "querygate_v0.3",
+    "querygate_outcome": "invalid"
+  }
+}

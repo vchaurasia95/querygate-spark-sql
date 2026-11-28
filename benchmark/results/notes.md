@@ -1,50 +1,65 @@
-## Findings
+## Findings (v0.3)
 
-- **False alarms fixed.** v0.2 has 0 false alarms on both splits (v0.1: 7 on dev, 2 on held-out).
-  Held-out near-misses that v0.1 wrongly flagged (alias in HAVING, lateral alias) now pass.
-- **Held-out catches unchanged.** Both versions catch 12 of 18 faulty held-out queries.
-  Every parse, analysis, aggregation and alias error is caught by both.
-- **The runtime gap is still open.** 7 held-out faults pass Spark's own EXPLAIN and only fail at
-  compute time. Both versions catch 1 of them (regex with an unclosed group on a column) and miss the other 6:
-  CAST/to_date of string columns, divide by a column expression, element_at out of bounds, INT
-  overflow, and a bad date_format letter. Five of those six return silent NULLs or wrap around with ANSI off.
-  Without data or a schema, the model treats them as valid, which is defensible from the SQL text alone.
-  This is the category where a pre-compute validator could add value over EXPLAIN, and neither version delivers it yet.
-- **Regressions on dev (2).** v0.2 now misses `agg_no_groupby` (1 of 3 runs flagged) and
-  `window_in_where` (0 of 3), both of which v0.1 caught. They are semantic errors (missing GROUP BY, window function in WHERE)
-  that Spark rejects at analysis. They are still covered by rules in the prompt, but the new "valid in Spark 4.x" list
-  appears to make the model more lenient. Spark's own EXPLAIN catches both before compute. The prompt was
-  not re-tuned after the held-out split was frozen.
-- **Flips.** v0.2 flipped on 2 queries (dev `agg_no_groupby`, held-out `h_nested_agg`); v0.1 flipped on 1
-  (held-out `h_date_format_bad_letter`). This is with temperature 0.
-- **Crashes.** v0.1 crashed on `map_odd` in all 3 runs (SQLGlot IndexError). v0.2 routes it to the model and catches it.
-- **Latency.** Gatekeeper median is about 2.1-2.3 s and p95 about 3.8-4.4 s, versus a 7-17 ms median for Spark EXPLAIN on these
-  one-row temp views. The EXPLAIN times are a lower bound; a real catalog adds metastore lookups.
-- **Message proxies.** Gatekeeper summaries are about a third the length of Spark's errors (median 62 vs 195
-  chars) and never contain internal markers. Spark's do in 30 of 32 cases (mostly `[ERROR_CLASS]` + `SQLSTATE`;
-  Py4J runtime errors also carry Java stack traces). Spark names the offending token more often (27/32 vs 23/32).
-  The proxy is a keyword match, and some Gatekeeper summaries describe the problem without repeating the token.
-  For the 6 runtime misses, Gatekeeper's message is "Query is syntactically valid", and those rows are left in
-  the blind pairs on purpose. Clarity ratings are pending Vishal's blind review of `v0.2/message_pairs.md`.
+- **Runtime-only gap on heldout2: 11 of 12 flagged before compute** (v0.1 and v0.2 flag 3 of 12).
+  All 5 deterministic runtime faults are now **invalid** (bad regex, week-based and unsupported datetime letters,
+  element_at index 0). 6 of 7 data-dependent ones get a **warning** (string casts to BIGINT/DATE, divide and
+  modulo by a column, non-literal array index, to_date of a string column). Missed: `h2_int_add_overflow`
+  (`qty + 1` with qty = INT max). No rule covers plain addition, and the LLM did not warn.
+- **False alarms stay at 0** on heldout2 and dev60. **Warning noise: 2** on heldout2 (`h2_v_to_date_match`,
+  `h2_v_widen_then_add`). Without a schema, the rules cannot tell a string column from an INT column, or a
+  matching date format from a mismatched one. These are listed as regressions vs v0.2 only because v0.2 said a
+  plain "valid".
+- **Both v0.2 regressions are fixed** (`agg_no_groupby`, `window_in_where`): caught by rules in 3/3 runs, no LLM call.
+  On heldout2, v0.2 also missed `h2_agg_bare_col`, the same failure pattern, and v0.3 catches it.
+- **New dev regression: `h_union_col_count`** (UNION branches with 2 vs 1 columns). v0.2 caught it 3/3; v0.3 said
+  valid in 2 of 3 runs. This is the only flip in v0.3. A UNION column-count mismatch is certain from the SQL text,
+  so it is a good next rule. I did not add it after the runs, so the results match the committed code.
+- **Still missed by all versions:** `h2_join_ambiguous_name` and `h2_using_missing_col`. Both need the schema
+  (which tables have `name` or `order_id`), so no schema-free validator can be sure about them.
+- **Rules-only ablation (no API):** on heldout2 it catches 18/24 (12 invalid + 6 warning), with 0 false alarms
+  and 2 noise. The LLM adds 3 catches (alias in WHERE, unknown qualifier, HAVING on an ungrouped column).
+  Parse errors still go through the error interpreter so the message is plain English.
+- **LLM skipped:** 20% of runs on heldout2 and 17% on dev60 are decided by the rules with no LLM call. Those
+  runs take a median of about 2 ms (rule stage about 0.4 ms) versus about 2.2-2.3 s when the LLM runs. Overall
+  median latency barely changes (about 2.1 s), because most queries still need the LLM, but p95 drops
+  (heldout2 3.1 s vs 5.5 s for v0.2).
+- **Messages:** v0.3 messages are longer than v0.2's (median 136 vs 54 chars on heldout2) because warnings name
+  the safe alternative. They name the offending token as often as Spark does (21/24) and never contain internal
+  markers (Spark: 23/24). Blind ratings are pending in `v0.3/message_pairs.md`.
 
-## Decisions on ambiguous points
+## Caveats
 
-- **v0.1 held-out run:** used `harness/gatekeeper_v01.py` against a git worktree of tag `v0.1-baseline`
-  (outside the repo), with agents rebuilt using v0.1's intended generation config. This matches how the dev
-  pilot ran. The tag's own agent.py would silently run with default settings.
-- **v0.1 dev results** are copied from the pilot (`v0.1-dev-pilot/`). The first 18 run-1 records came from the
-  free tier before billing was enabled.
-- **Scoring truth** is Spark's measured ANSI-on outcome, not the header label. The only header mismatch is
-  `h_trailing_comma`: Spark parses `FROM` as a column name and fails at analysis rather than parse.
-- **Pilot "faulty" queries that Spark accepts** (6) are filed under `queries/valid` and count as near-misses.
-- **Prompt corrections beyond the brief's list**, all verified against Spark 4.0.1: `COUNT(*) name` and
-  `substring(123, ...)` flipped to valid; `SET k =` flipped to valid; the example `CAST('128' AS TINYINT)` that
-  was labeled valid changed to '127'; the `>>` and JOIN-without-ON summaries corrected; `DESCRIBE t formatted` removed.
-  `SELECT COUNT(*) FROM` (Spark reads FROM as an alias and runs it) was kept as invalid, because it is almost certainly a typo.
-- **Internal-marker proxy:** the brief's bare `"at "` and `"["` would match ordinary English ("at or near", lists),
-  so stack frames are matched as `at pkg.Class(` and brackets as `[ERROR_CLASS]` identifiers.
-- **Blind pairs** use v0.2 run-1 summaries. Spark text over 1200 chars is cut, and the cut is marked.
-- **EXPLAIN** is measured as analysis + optimizedPlan + executedPlan on a fresh DataFrame. DDL is planned with
-  `EXPLAIN` text and not executed.
-- **Commit message erratum:** the held-out commit says "9 near-misses and 3 controls"; the files hold 10 near-misses
-  and 2 controls (`h_v_cross_join`, `h_v_regexp_ok`). The queries themselves are as committed.
+- **heldout2 is not blind to the rule author.** I wrote the heldout2 queries and then the rules, both from the
+  same brief, which listed the rule types before the queries existed. The queries were committed (c4ebb8c)
+  before any rule code, and no query was changed afterwards. But the rule layer was written knowing which
+  kinds of faults heldout2 contains, so heldout2 likely overstates how well the rules generalize. A heldout set
+  written by someone else is the honest next test.
+- **Warnings are about risk, not certainty.** A data-dependent fault only fails because the one-row test table
+  was built to trigger it. Counting a warning as a catch credits the system for pointing at the right
+  expression, not for predicting the failure.
+- EXPLAIN timings come from one-row temp views and are a lower bound.
+
+## Decisions on ambiguous points (v0.3)
+
+- **Value rules read SQLGlot tokens, not the AST.** The Spark dialect rewrites datetime format strings and maps
+  CAST and TRY_CAST to the same node, which would make the pattern and try_ distinctions impossible.
+- **Regex checks** use Python `re` and only report errors Java also raises: unclosed group or class,
+  unbalanced `)`, dangling or stacked quantifier, trailing backslash. Python-only errors such as `\p{L}` are
+  ignored. Every positive and negative unit-test case was also run on Spark 4.0.1.
+- **Adjacent string literals are concatenated** (`'a''b'` = `ab`). This was confirmed on Spark 4.0.1, where
+  `'yyyy-MM-dd''T''HH:mm'` fails on the bare T.
+- **Rule warnings take precedence** over the LLM's warning, so a user sees one message per risk.
+  Warnings are produced only when the final verdict is valid.
+- **Rules-only ablation** = SQLGlot parse + rules. A SQLGlot ParseError counts as invalid, because the parser is
+  deterministic too.
+- **Data splits:** dev60 = pilot dev + the v0.2 held-out split, now open for tuning. The `split:` headers of
+  those files were left unchanged, and the harness maps them.
+- **h2_from_without_table:** Spark parses `FROM WHERE` as a table named WHERE and fails at analysis. I set that
+  header before committing heldout2.
+- **v0.1 and v0.2 baselines** ran from git worktrees of the tags. v0.1 was rebuilt with its intended generation
+  config, as in earlier rounds.
+
+## Earlier rounds
+
+The v0.1 → v0.2 results (dev and heldout) are reproduced in the "Older splits" tables above. The v0.2 blind pairs
+are in `v0.2/message_pairs.md`.
