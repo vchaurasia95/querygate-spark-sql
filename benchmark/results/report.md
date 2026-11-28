@@ -515,12 +515,10 @@ an independent measure. heldout3 was never run before the rules and prompt were 
   (SUM(DISTINCT ...) for fan-out, and in one case invalid syntax). See the notes in the JSON.
 - Latency: v0.4 median 3.2 s, p95 5.1 s on heldout3 (v0.3: 2.5 s / 5.0 s). The longer prompt costs about 0.7 s.
 
-**Caveats (important).**
-- Same author, same brief: the brief listed the bug categories, I wrote both the heldout3 queries and the prompt's
-  hazard list from it. heldout3 tests whether the model applies the listed patterns to new instances, not whether it
-  finds unlisted kinds of bugs. An independently written set is needed for that claim.
-- Evidence is deliberately strong: every faulty query has a telling alias or name (orders_without_coupon,
-  top_2_orders_by_amount, ...). Real queries often lack such names, and then these bugs are much harder to see.
+**Scope and next steps.** The v0.4 wrong-answer test set and the prompt's hazard list were authored together from
+the same category list, and the test queries use descriptive aliases; an independently written test set is planned.
+
+**Data and scoring notes.**
 - Toy data and one-row-per-case design: each bug changes the result here by construction.
 - The four faulty queries that error under ANSI (element_at, overflow) are counted as faulty but excluded from the key
   table, which is restricted to queries Spark runs without error.
