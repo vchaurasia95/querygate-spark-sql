@@ -30,7 +30,7 @@
 ## Caveats
 
 - **heldout2 is not blind to the rule author.** I wrote the heldout2 queries and then the rules, both from the
-  same brief, which listed the rule types before the queries existed. The queries were committed (a7e730b)
+  same brief, which listed the rule types before the queries existed. The queries were committed (39283fd)
   before any rule code, and no query was changed afterwards. But the rule layer was written knowing which
   kinds of faults heldout2 contains, so heldout2 likely overstates how well the rules generalize. A heldout set
   written by someone else is the honest next test.
@@ -38,7 +38,7 @@
   was built to trigger it. Counting a warning as a catch credits the system for pointing at the right
   expression, not for predicting the failure.
 - EXPLAIN timings come from one-row temp views and are a lower bound.
-- **History rewrite (2026-11-28):** commit messages were rewritten locally to drop trailer lines, so every hash changed while trees, authors and author dates stayed the same (old to new map kept outside the repo). The frozen-split claims now point to the new hashes: heldout2 was committed in a7e730b (was c4ebb8c) and the v0.2 held-out split in f1d3fea (was 8f62b91). Author dates still show they were committed before the code that was tested on them.
+- **History rewrites (2026-11-28):** the branch history was rewritten locally twice before publishing: first to drop trailer lines from commit messages, then to replace this machine's hostname with `localhost` in captured Spark error text under benchmark/results. Each rewrite changed hashes. Authors and author dates were kept, code was untouched, and commit messages changed only by the dropped trailer lines. The frozen-split claims point to the current hashes: heldout2 was committed in 39283fd (originally c4ebb8c, then a7e730b), and the v0.2 held-out split in f1d3fea (originally 8f62b91; unchanged by the second rewrite). Author dates still show each split was committed before the code that was tested on it.
 
 ## Decisions on ambiguous points (v0.3)
 
