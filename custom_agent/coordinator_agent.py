@@ -50,14 +50,20 @@ class CoordinatorAgent(BaseAgent):
             partial=True)
         ctx.session.state["sql_to_validate"] = sql_query
 
-        if output["valid"] and output["valid"] is True:
+        # valid is True (parsed), False (ParseError) or None (parser crashed and
+        # could not decide). Only a definite ParseError goes to the error
+        # interpreter; True and None both go to the model validator.
+        if output.get("valid") is not False:
             ctx.session.state["error"] = ""
-            ctx.session.state["model_agent_result"] = "" 
+            ctx.session.state["model_agent_result"] = ""
+            note = ("SQL syntax is valid according to tool. Proceeding with model validation..."
+                    if output.get("valid") is True else
+                    "Parser could not decide on this query. Proceeding with model validation...")
             yield Event(
                 author=self.name,
                 content=types.Content(
                     role="assistant",
-                    parts=[types.Part(text="SQL syntax is valid according to tool. Proceeding with model validation...")]
+                    parts=[types.Part(text=note)]
                 ),
                 partial=True
             ) 
