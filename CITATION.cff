@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software or benchmark, please cite it as below."
+title: "QueryGate: pre-execution validation for Spark SQL, with a reproducible benchmark"
+type: software
+authors:
+  - family-names: Chaurasia
+    given-names: Vishal
+repository-code: "https://github.com/vchaurasia95/querygate-spark-sql"
+license: Apache-2.0
+version: 0.3.1
+date-released: 2026-11-28
+keywords: [Spark SQL, query validation, static analysis, LLM, benchmark]

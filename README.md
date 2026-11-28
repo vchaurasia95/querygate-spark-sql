@@ -98,7 +98,7 @@ Or from the command line: `python validate.py "SELECT ..."`. `agent.py` still ex
 
 ## 📝 License
 
-MIT License.
+Apache License 2.0 (see [LICENSE](LICENSE)). Benchmark queries and results under `benchmark/` are licensed CC BY 4.0 (see [benchmark/LICENSE-DATA](benchmark/LICENSE-DATA)).
 
 ---
 
