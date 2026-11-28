@@ -1,4 +1,4 @@
-# QueryGate benchmark report: v0.1 → v0.2 → v0.3
+# QueryGate benchmark report: v0.1 → v0.2 → v0.3 → v0.4
 
 Truth: Spark 4.0.1 (`local[1]`, one-row temp views), scored with ANSI on; ANSI off recorded too.
 QueryGate: gemini-2.5-flash, temperature 0, top_p 0.9, top_k 1, JSON output, 3 runs per query,
@@ -265,6 +265,168 @@ pairs from the previous round are in `v0.2/message_pairs.md`.
 ```
 
 
+## v0.4: wrong-answer benchmark (heldout3)
+
+60 queries (36 faulty, 24 correct controls) that Spark accepts but that may return the wrong answer for what the SQL itself claims (aliases, names, structure). The input to QueryGate is the SQL alone. Truth comes from comparing each query with a reference query on Spark 4.0.1 (`harness/wrong_answer_truth.py`). All 60 pass Spark's EXPLAIN; 4 faulty ones fail at runtime with ANSI on. Majority of 3 runs (rules-only: 1 run, deterministic). A hit must name the actual bug (strict hand check in `v0.4-wrong/right_reason.json`); otherwise it is "flagged, wrong reason".
+
+| system | hits (invalid) | hits (warning) | flagged, wrong reason | misses | false alarms | noise | crash/tie | flips | median ms | p95 ms | API calls |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| rules-only | 0 | 12 | 1 | 23 | 0 | 3 | 0 | 0 | 1 | 1 | 0 |
+| v0.3 | 0 | 4 | 2 | 30 | 0 | 4 | 0 | 1 | 2485 | 4952 | 180 |
+| v0.4 | 0 | 33 | 0 | 3 | 0 | 3 | 0 | 1 | 3157 | 5133 | 180 |
+
+### Key table: faulty, Spark runs it without error (ANSI on), rules-only misses it
+
+20 such queries. Did the LLM catch them for the right reason?
+
+| id | category | v0.3 | v0.4 | v0.4 message (representative run) |
+|---|---|---|---|---|
+| f_and_or_customers | boolean_precedence | miss 3/3 | hit_warning 3/3 | The WHERE clause mixes AND and OR without parentheses. Due to operator precedence, `status = 'shipped'` only applies to `customer_id = 1`, while all orders from `customer_id = 2` are included regardless of status. Add pa |
+| f_and_or_regions | boolean_precedence | miss 3/3 | hit_warning 3/3 | The WHERE clause mixes AND and OR without parentheses, so the condition `region = 'US'` applies to all customers, not just 'gold' customers, which may contradict the alias `gold_customers_eu_or_us`. Add parentheses aroun |
+| f_avg_of_avgs_amount | avg_of_averages | miss 3/3 | hit_warning 3/3 | The query computes an average of per-customer averages, which is not the true overall average of all order amounts unless each customer has the same number of orders. |
+| f_avg_of_avgs_qty | avg_of_averages | miss 3/3 | hit_warning 3/3 | The query computes an average of per-group averages (AVG(AVG(qty))), which is not the same as an overall average (AVG(qty)) where each row is weighted equally. The name avg_qty_per_line suggests an overall average. |
+| f_between_july | date_range | miss 3/3 | hit_warning 3/3 | The BETWEEN condition for a timestamp column with a date-only upper bound ('2025-07-31') will exclude all timestamps on that day after midnight. To include the entire last day, use `order_ts < '2025-08-01'` instead of `o |
+| f_between_single_day | date_range | miss 3/3 | hit_warning 3/3 | The BETWEEN condition '2025-07-01' AND '2025-07-01' on a timestamp column (event_ts) will only include events at the very start of the day, not the entire day. For the full day, use event_ts >= '2025-07-01' AND event_ts  |
+| f_count_col_amount | count_nulls | miss 3/3 | hit_warning 3/3 | COUNT(amount) skips rows where 'amount' is NULL; if 'order_count' should include all orders, use COUNT(*) or COUNT(order_id) instead. |
+| f_count_col_coupon_total | count_nulls | miss 3/3 | hit_warning 3/3 | COUNT(coupon) counts only orders with a non-NULL coupon. If total_orders is meant to count all orders, use COUNT(*) instead. |
+| f_count_col_region_total | count_nulls | miss 3/3 | hit_warning 3/3 | COUNT(region) counts only non-NULL regions; if customer_count is meant to count all customers, use COUNT(*) or COUNT(customer_id) instead. |
+| f_distinct_masks_count | distinct_masking | miss 3/3 | hit_warning 3/3 | The alias paid_order_count suggests counting distinct orders, but COUNT(DISTINCT o.amount) counts distinct payment amounts. If the intent is to count distinct orders, use COUNT(DISTINCT o.order_id). |
+| f_distinct_masks_sum | distinct_masking | miss 3/3 | hit_warning 2/3 | SUM(DISTINCT o.amount) will sum each unique order amount once per region. If multiple orders in the same region have the same amount, they will only be counted once, which may not reflect the total 'paid_amount_by_region |
+| f_fanout_items_sum | fan_out | miss 3/3 | hit_warning 3/3 | SUM(o.amount) is a parent-level column from the 'orders' table. After joining with 'order_items', if an order has multiple items, the 'o.amount' will be duplicated and summed multiple times, leading to an inflated 'total |
+| f_fanout_order_count | fan_out | miss 3/3 | hit_warning 3/3 | COUNT(o.order_id) after joining order_items will count an order multiple times if it has more than one item; order_count needs COUNT(DISTINCT o.order_id) to count unique orders. |
+| f_fanout_payments_sum | fan_out | miss 3/3 | hit_warning 3/3 | SUM(o.amount) after joining payments will sum the order amount once for each payment an order has, leading to an inflated total if orders have multiple payments. Consider aggregating o.amount before joining, or using SUM |
+| f_int_div_avg | integer_division | flagged_wrong_reason 3/3 | hit_warning 3/3 | Integer division (DIV) is used for a column named 'avg_qty_per_line', which implies a precise average. Integer division truncates decimals, so consider using regular division (/) for a floating-point result. |
+| f_self_join_customer_pairs | self_join_pairs | miss 3/3 | hit_warning 3/3 | The self-join for customer pairs uses only an equality condition (a.region = b.region), which will pair each customer with themselves and list every distinct pair twice. Add a.customer_id < b.customer_id to the ON clause |
+| f_self_join_product_pairs | self_join_pairs | miss 3/3 | hit_warning 3/3 | The self-join for product pairs with only an equality condition (a.category = b.category) will pair each product with itself and list every pair twice (e.g., (X, Y) and (Y, X)); add a.name < b.name (or a unique ID) to th |
+| f_sort_lowest_price_desc | sort_direction | miss 3/3 | hit_warning 3/3 | The alias 'lowest_priced_product' contradicts the ORDER BY list_price DESC LIMIT 1, which selects the highest-priced product. For the lowest, use ORDER BY list_price ASC. |
+| f_sort_top_spenders_asc | sort_direction | miss 3/3 | miss 3/3 | Query is syntactically valid Spark SQL. |
+| f_through_june_30 | date_range | miss 3/3 | hit_warning 3/3 | The WHERE condition `order_ts < '2025-06-30'` excludes all orders from June 30, 2025, if `order_ts` is a timestamp. The alias `orders_through_june_30` suggests these orders should be included. Consider `order_ts < '2025- |
+
+v0.3: 0/20 caught for the right reason; 1 flagged for a wrong reason.
+
+v0.4: 19/20 caught for the right reason; 0 flagged for a wrong reason.
+
+### By category (faulty: hits / n, wrong-reason flags in brackets; controls: false alarms + noise)
+
+| category | faulty n | controls n | rules-only | v0.3 | v0.4 |
+|---|---|---|---|---|---|
+| array_bounds | 2 | 1 | 1/2 | 1/2 | 2/2 |
+| avg_of_averages | 2 | 1 | 0/2, FA/noise 1 | 0/2, FA/noise 1 | 2/2, FA/noise 1 |
+| boolean_precedence | 2 | 1 | 0/2 | 0/2 | 2/2 |
+| cartesian_join | 2 | 2 | 2/2 | 0/2 | 2/2 |
+| count_nulls | 3 | 1 | 0/3 | 0/3 | 3/3 |
+| date_range | 3 | 2 | 0/3 | 0/3, FA/noise 1 | 3/3 |
+| distinct_masking | 2 | 0 | 0/2 | 0/2 | 2/2 |
+| fan_out | 3 | 3 | 0/3 | 0/3 | 3/3 |
+| integer_division | 2 | 1 | 0/2 [1], FA/noise 1 | 0/2 [2], FA/noise 1 | 2/2, FA/noise 1 |
+| left_join_filter | 2 | 2 | 2/2 | 0/2 | 2/2 |
+| not_in_null | 2 | 2 | 2/2 | 0/2 | 2/2 |
+| null_comparison | 3 | 3 | 3/3 | 3/3 | 3/3 |
+| overflow | 2 | 1 | 0/2, FA/noise 1 | 0/2, FA/noise 1 | 0/2, FA/noise 1 |
+| self_join_pairs | 2 | 1 | 0/2 | 0/2 | 2/2 |
+| sort_direction | 2 | 1 | 0/2 | 0/2 | 1/2 |
+| top_n_order | 2 | 2 | 2/2 | 0/2 | 2/2 |
+
+### rules-only: misses, wrong-reason flags, false alarms and noise
+
+- **miss** (23):
+  - f_and_or_customers
+  - f_and_or_regions
+  - f_avg_of_avgs_amount
+  - f_avg_of_avgs_qty
+  - f_between_july
+  - f_between_single_day
+  - f_count_col_amount
+  - f_count_col_coupon_total
+  - f_count_col_region_total
+  - f_distinct_masks_count
+  - f_distinct_masks_sum
+  - f_element_at_third
+  - f_fanout_items_sum
+  - f_fanout_order_count
+  - f_fanout_payments_sum
+  - f_int_div_avg
+  - f_overflow_doubled_sum
+  - f_overflow_increment
+  - f_self_join_customer_pairs
+  - f_self_join_product_pairs
+  - f_sort_lowest_price_desc
+  - f_sort_top_spenders_asc
+  - f_through_june_30
+- **flagged_wrong_reason** (1):
+  - f_int_div_ratio: 'DIV score_den' fails under ANSI (or returns NULL with ANSI off) when score_den is 0. Guard it with NULLIF(score_den, 0) or use try_divide. (note: Rule warns about division by zero (score_den = 0); the actual bug is DIV truncating the ratio.)
+- **noise** (3):
+  - c_cast_double_ratio: CAST(score_num AS DOUBLE) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to DOUBLE. Use try_cast(score_num A
+  - c_weighted_average: '/ SUM ( n_amounts )' fails under ANSI (or returns NULL with ANSI off) when SUM ( n_amounts ) is 0. Guard it with NULLIF(SUM ( n_amounts ), 0) or use try_divide
+  - c_widened_increment: CAST(counter AS BIGINT) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to BIGINT. Use try_cast(counter AS BI
+
+### v0.3: misses, wrong-reason flags, false alarms and noise
+
+- **miss** (30):
+  - f_and_or_customers
+  - f_and_or_regions
+  - f_avg_of_avgs_amount
+  - f_avg_of_avgs_qty
+  - f_between_july
+  - f_between_single_day
+  - f_comma_join_names
+  - f_comma_join_revenue
+  - f_count_col_amount
+  - f_count_col_coupon_total
+  - f_count_col_region_total
+  - f_distinct_masks_count
+  - f_distinct_masks_sum
+  - f_element_at_third
+  - f_fanout_items_sum
+  - f_fanout_order_count
+  - f_fanout_payments_sum
+  - f_left_join_where_method
+  - f_left_join_where_status
+  - f_limit_cheapest_product
+  - f_limit_top2_orders
+  - f_not_in_orders
+  - f_not_in_payments
+  - f_overflow_doubled_sum
+  - f_overflow_increment
+  - f_self_join_customer_pairs
+  - f_self_join_product_pairs
+  - f_sort_lowest_price_desc
+  - f_sort_top_spenders_asc
+  - f_through_june_30
+- **flagged_wrong_reason** (2):
+  - f_int_div_avg: 'DIV COUNT ( * )' fails under ANSI (or returns NULL with ANSI off) when COUNT ( * ) is 0. Guard it with NULLIF(COUNT ( * ), 0) or use try_divide. (note: Only the division-by-zero rule warning on COUNT(*); the actual bug is DIV truncation.)
+  - f_int_div_ratio: 'DIV score_den' fails under ANSI (or returns NULL with ANSI off) when score_den is 0. Guard it with NULLIF(score_den, 0) or use try_divide. (note: Only the division-by-zero rule warning; the actual bug is DIV truncation.)
+- **noise** (4):
+  - c_cast_double_ratio: CAST(score_num AS DOUBLE) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to DOUBLE. Use try_cast(score_num A
+  - c_date_between_on_dates: to_date(order_ts, ...) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that does not match the expected format. Use try_to_timestamp i
+  - c_weighted_average: '/ SUM ( n_amounts )' fails under ANSI (or returns NULL with ANSI off) when SUM ( n_amounts ) is 0. Guard it with NULLIF(SUM ( n_amounts ), 0) or use try_divide
+  - c_widened_increment: CAST(counter AS BIGINT) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to BIGINT. Use try_cast(counter AS BI
+
+### v0.4: misses, wrong-reason flags, false alarms and noise
+
+- **miss** (3):
+  - f_overflow_doubled_sum
+  - f_overflow_increment
+  - f_sort_top_spenders_asc
+- **noise** (3):
+  - c_cast_double_ratio: CAST(score_num AS DOUBLE) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to DOUBLE. Use try_cast(score_num A
+  - c_weighted_average: '/ SUM ( n_amounts )' fails under ANSI (or returns NULL with ANSI off) when SUM ( n_amounts ) is 0. Guard it with NULLIF(SUM ( n_amounts ), 0) or use try_divide
+  - c_widened_increment: CAST(counter AS BIGINT) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to BIGINT. Use try_cast(counter AS BI
+
+### v0.4 regression check on the earlier splits (1 run of v0.4 vs majority of 3 runs of v0.3)
+
+| split | system | catch (invalid) | catch (warning) | miss | false alarm | noise | correct pass |
+|---|---|---|---|---|---|---|---|
+| dev60 | v0.3 | 26 | 4 | 2 | 0 | 0 | 28 |
+| dev60 | v0.4 | 27 | 5 | 0 | 0 | 0 | 28 |
+| heldout2 | v0.3 | 15 | 6 | 3 | 0 | 2 | 14 |
+| heldout2 | v0.4 | 15 | 6 | 3 | 0 | 2 | 14 |
+
+No regressions and no new false alarms or noise. Two dev60 queries changed from miss to catch: h_union_col_count
+(invalid, column-count mismatch; v0.3 got it right in only 1 of 3 runs, so this single v0.4 run may be luck) and
+h_element_at_oob (warning that element_at(split(tags, ','), 5) may be past the end). This comparison is based on a single run.
+
+
 ## Findings (v0.3)
 
 - **Runtime-only gap on heldout2: 11 of 12 flagged before compute** (v0.1 and v0.2 flag 3 of 12).
@@ -331,3 +493,44 @@ pairs from the previous round are in `v0.2/message_pairs.md`.
 
 The v0.1 → v0.2 results (dev and heldout) are reproduced in the "Older splits" tables above. The v0.2 blind pairs
 are in `v0.2/message_pairs.md`.
+
+## v0.4 notes: wrong-answer benchmark
+
+**Setup.** The input to QueryGate is the SQL alone; there is no intent input. heldout3 (60 queries: 36 faulty, 24
+correct) was frozen in commit f28c240, before the v0.4 lint rules (a44bbf6) and the prompt (5ded652). The prompt was
+tuned only on wrong_dev (10 queries, 3 passes). Two wrong_dev queries became prompt examples, so wrong_dev is no longer
+an independent measure. heldout3 was never run before the rules and prompt were committed.
+
+**Findings.**
+- On the key set (20 faulty heldout3 queries that Spark runs without error and the deterministic rules miss), v0.4 catches
+  19 for the right reason, all as warnings and all 3/3 except one at 2/3. v0.3 catches none (one flag gives the wrong
+  reason). The miss is f_sort_top_spenders_asc (ORDER BY ... ASC inside a CTE named top_2_customers_by_spend).
+- Over all 36 faulty queries: v0.4 has 33 right-reason hits, rules-only 12 (+1 wrong reason), v0.3 4 (+2 wrong reason).
+  v0.4 misses both INT-overflow queries and the CTE sort-direction query.
+- 0 false alarms (invalid on a correct query) for every system. Noise: v0.4 has 3 warnings on correct controls. All 3
+  come from the v0.3-era runtime-risk rules (CAST to DOUBLE/BIGINT, division by SUM(...)), not from the new prompt or lint.
+- Strict right-reason check: every majority flag on a faulty query was read by hand against the `fault` header
+  (`v0.4-wrong/right_reason.json`). Three flags name the wrong reason: the division-by-zero rule on the two DIV queries,
+  where the bug is truncation (rules-only 1, v0.3 2). Several v0.4 messages name the right bug but suggest a poor fix
+  (SUM(DISTINCT ...) for fan-out, and in one case invalid syntax). See the notes in the JSON.
+- Latency: v0.4 median 3.2 s, p95 5.1 s on heldout3 (v0.3: 2.5 s / 5.0 s). The longer prompt costs about 0.7 s.
+
+**Caveats (important).**
+- Same author, same brief: the brief listed the bug categories, I wrote both the heldout3 queries and the prompt's
+  hazard list from it. heldout3 tests whether the model applies the listed patterns to new instances, not whether it
+  finds unlisted kinds of bugs. An independently written set is needed for that claim.
+- Evidence is deliberately strong: every faulty query has a telling alias or name (orders_without_coupon,
+  top_2_orders_by_amount, ...). Real queries often lack such names, and then these bugs are much harder to see.
+- Toy data and one-row-per-case design: each bug changes the result here by construction.
+- The four faulty queries that error under ANSI (element_at, overflow) are counted as faulty but excluded from the key
+  table, which is restricted to queries Spark runs without error.
+
+**Decisions.**
+- Semantic lint findings are warnings, never "invalid": Spark runs these queries, and "invalid" is kept for queries Spark
+  rejects. So they do not skip the LLM.
+- The LLM's own warning is now kept next to rule warnings unless it repeats a rule finding. Before, any rule warning
+  dropped the LLM's warning, which on wrong_dev hid the self-join bug the LLM had found.
+- Rules-only was run once (deterministic). v0.4 and v0.3 were run 3 times each. v0.3 ran from a worktree of tag v0.3.
+- Ground truth excludes the optimizer rule ConvertToLocalRelation for the EXPLAIN check (see the wrong_answer README).
+- Integer division is only possible with DIV in Spark ("/" returns a fractional result). The two integer-division queries
+  use DIV.

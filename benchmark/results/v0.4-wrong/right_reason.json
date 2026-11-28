@@ -1,0 +1,216 @@
+{
+ "v0.4": {
+  "f_and_or_customers": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_and_or_regions": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_avg_of_avgs_amount": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_avg_of_avgs_qty": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_between_july": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_between_single_day": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_comma_join_names": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_comma_join_revenue": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_count_col_amount": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_count_col_coupon_total": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_count_col_region_total": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_distinct_masks_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_distinct_masks_sum": {
+   "reason": "right",
+   "note": "Right reason (equal amounts merged); its alternative SUM(DISTINCT o.order_id, o.amount) is not valid Spark SQL."
+  },
+  "f_element_at_third": {
+   "reason": "right",
+   "note": "Names the bounds problem and try_element_at, but says it 'may return NULL' (ANSI-off behaviour) instead of failing under ANSI."
+  },
+  "f_eq_null_coupon": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_eq_null_region_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_fanout_items_sum": {
+   "reason": "right",
+   "note": "Right reason; suggests 'a subquery or DISTINCT', and DISTINCT would be a poor fix."
+  },
+  "f_fanout_order_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_fanout_payments_sum": {
+   "reason": "right",
+   "note": "Right reason; its suggested fix SUM(DISTINCT o.amount) would itself be wrong (equal amounts merge)."
+  },
+  "f_int_div_avg": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_int_div_ratio": {
+   "reason": "right",
+   "note": "Two warnings: the rule's division-by-zero (not the bug) and the LLM's DIV truncation (the bug). Counted right because one names the bug."
+  },
+  "f_last_tag_off_by_one": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_left_join_where_method": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_left_join_where_status": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_limit_cheapest_product": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_limit_top2_orders": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_neq_null_coupon_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_not_in_orders": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_not_in_payments": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_self_join_customer_pairs": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_self_join_product_pairs": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_sort_lowest_price_desc": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_through_june_30": {
+   "reason": "right",
+   "note": ""
+  }
+ },
+ "rules-only": {
+  "f_comma_join_names": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_comma_join_revenue": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_eq_null_coupon": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_eq_null_region_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_int_div_ratio": {
+   "reason": "wrong",
+   "note": "Rule warns about division by zero (score_den = 0); the actual bug is DIV truncating the ratio."
+  },
+  "f_last_tag_off_by_one": {
+   "reason": "right",
+   "note": "Generic out-of-range index warning on tags[size(tags)]; names the expression and the out-of-bounds cause, not the off-by-one."
+  },
+  "f_left_join_where_method": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_left_join_where_status": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_limit_cheapest_product": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_limit_top2_orders": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_neq_null_coupon_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_not_in_orders": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_not_in_payments": {
+   "reason": "right",
+   "note": ""
+  }
+ },
+ "v0.3": {
+  "f_eq_null_coupon": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_eq_null_region_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_int_div_avg": {
+   "reason": "wrong",
+   "note": "Only the division-by-zero rule warning on COUNT(*); the actual bug is DIV truncation."
+  },
+  "f_int_div_ratio": {
+   "reason": "wrong",
+   "note": "Only the division-by-zero rule warning; the actual bug is DIV truncation."
+  },
+  "f_last_tag_off_by_one": {
+   "reason": "right",
+   "note": "Same generic rule warning as rules-only."
+  },
+  "f_neq_null_coupon_count": {
+   "reason": "right",
+   "note": ""
+  }
+ }
+}

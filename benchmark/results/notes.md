@@ -64,3 +64,44 @@
 
 The v0.1 → v0.2 results (dev and heldout) are reproduced in the "Older splits" tables above. The v0.2 blind pairs
 are in `v0.2/message_pairs.md`.
+
+## v0.4 notes: wrong-answer benchmark
+
+**Setup.** The input to QueryGate is the SQL alone; there is no intent input. heldout3 (60 queries: 36 faulty, 24
+correct) was frozen in commit f28c240, before the v0.4 lint rules (a44bbf6) and the prompt (5ded652). The prompt was
+tuned only on wrong_dev (10 queries, 3 passes). Two wrong_dev queries became prompt examples, so wrong_dev is no longer
+an independent measure. heldout3 was never run before the rules and prompt were committed.
+
+**Findings.**
+- On the key set (20 faulty heldout3 queries that Spark runs without error and the deterministic rules miss), v0.4 catches
+  19 for the right reason, all as warnings and all 3/3 except one at 2/3. v0.3 catches none (one flag gives the wrong
+  reason). The miss is f_sort_top_spenders_asc (ORDER BY ... ASC inside a CTE named top_2_customers_by_spend).
+- Over all 36 faulty queries: v0.4 has 33 right-reason hits, rules-only 12 (+1 wrong reason), v0.3 4 (+2 wrong reason).
+  v0.4 misses both INT-overflow queries and the CTE sort-direction query.
+- 0 false alarms (invalid on a correct query) for every system. Noise: v0.4 has 3 warnings on correct controls. All 3
+  come from the v0.3-era runtime-risk rules (CAST to DOUBLE/BIGINT, division by SUM(...)), not from the new prompt or lint.
+- Strict right-reason check: every majority flag on a faulty query was read by hand against the `fault` header
+  (`v0.4-wrong/right_reason.json`). Three flags name the wrong reason: the division-by-zero rule on the two DIV queries,
+  where the bug is truncation (rules-only 1, v0.3 2). Several v0.4 messages name the right bug but suggest a poor fix
+  (SUM(DISTINCT ...) for fan-out, and in one case invalid syntax). See the notes in the JSON.
+- Latency: v0.4 median 3.2 s, p95 5.1 s on heldout3 (v0.3: 2.5 s / 5.0 s). The longer prompt costs about 0.7 s.
+
+**Caveats (important).**
+- Same author, same brief: the brief listed the bug categories, I wrote both the heldout3 queries and the prompt's
+  hazard list from it. heldout3 tests whether the model applies the listed patterns to new instances, not whether it
+  finds unlisted kinds of bugs. An independently written set is needed for that claim.
+- Evidence is deliberately strong: every faulty query has a telling alias or name (orders_without_coupon,
+  top_2_orders_by_amount, ...). Real queries often lack such names, and then these bugs are much harder to see.
+- Toy data and one-row-per-case design: each bug changes the result here by construction.
+- The four faulty queries that error under ANSI (element_at, overflow) are counted as faulty but excluded from the key
+  table, which is restricted to queries Spark runs without error.
+
+**Decisions.**
+- Semantic lint findings are warnings, never "invalid": Spark runs these queries, and "invalid" is kept for queries Spark
+  rejects. So they do not skip the LLM.
+- The LLM's own warning is now kept next to rule warnings unless it repeats a rule finding. Before, any rule warning
+  dropped the LLM's warning, which on wrong_dev hid the self-join bug the LLM had found.
+- Rules-only was run once (deterministic). v0.4 and v0.3 were run 3 times each. v0.3 ran from a worktree of tag v0.3.
+- Ground truth excludes the optimizer rule ConvertToLocalRelation for the EXPLAIN check (see the wrong_answer README).
+- Integer division is only possible with DIV in Spark ("/" returns a fractional result). The two integer-division queries
+  use DIV.
