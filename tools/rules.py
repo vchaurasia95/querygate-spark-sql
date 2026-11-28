@@ -518,6 +518,90 @@ def _structural_checks(tree):
     return f
 
 
+# ------------------------------------------------------- semantic lint (v0.4)
+# Valid SQL that runs, but whose text makes a wrong answer certain or very
+# likely. Reported as warnings: Spark does not reject these queries.
+
+def _table_names(node):
+    """Alias (or name) of a FROM/JOIN table expression, lower-cased."""
+    if isinstance(node, exp.Table):
+        return {(node.alias_or_name or "").lower()}
+    if isinstance(node, exp.Subquery) and node.alias:
+        return {node.alias.lower()}
+    return set()
+
+
+def _semantic_checks(sql, tree):
+    f = []
+    # x = NULL / x <> NULL / x != NULL (never true; <=> is the null-safe operator)
+    for cmp in tree.find_all(exp.EQ, exp.NEQ):
+        if isinstance(cmp.expression, exp.Null) or isinstance(cmp.this, exp.Null):
+            op = "=" if isinstance(cmp, exp.EQ) else "<>"
+            f.append(Finding("null_equality", "warning",
+                             f"'{cmp.sql(dialect='spark')}' compares with NULL using {op}, which is never true, so "
+                             f"the condition filters out every row. Use IS NULL / IS NOT NULL.", op + " NULL"))
+    explicit_cross = bool(re.search(r"\bCROSS\s+JOIN\b", sql, re.I))
+    for sel in tree.find_all(exp.Select):
+        # LIMIT without ORDER BY in the same SELECT
+        if sel.args.get("limit") is not None and sel.args.get("order") is None:
+            f.append(Finding("limit_without_order", "warning",
+                             "LIMIT without ORDER BY returns an arbitrary set of rows, not the top or first rows by "
+                             "any column. Add ORDER BY if a ranking is intended.", "LIMIT"))
+        joins = sel.args.get("joins") or []
+        where = sel.args.get("where")
+        for j in joins:
+            right = _table_names(j.this)
+            # comma join with no predicate linking the new table to the others
+            if (j.args.get("kind") or "").upper() == "CROSS" and not j.args.get("on") and not j.args.get("using") \
+                    and not explicit_cross and right:
+                linked = False
+                if where is not None:
+                    for pred in where.find_all(exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE):
+                        tabs = {c.table.lower() for c in pred.find_all(exp.Column) if c.table}
+                        if tabs & right and tabs - right:
+                            linked = True
+                            break
+                if not linked:
+                    name = next(iter(right))
+                    f.append(Finding("comma_join_no_predicate", "warning",
+                                     f"The comma join with '{name}' has no join condition, so every row is paired "
+                                     "with every row of the other table (a cartesian product).", name))
+            # LEFT JOIN whose right-side table is filtered in WHERE
+            if (j.args.get("side") or "").upper() == "LEFT" and where is not None and right:
+                for col in where.find_all(exp.Column):
+                    if not col.table or col.table.lower() not in right:
+                        continue
+                    if col.find_ancestor(exp.Select) is not sel:
+                        continue  # belongs to a nested query
+                    parent = col.parent
+                    if isinstance(parent, exp.Is) and isinstance(parent.expression, exp.Null) \
+                            and not isinstance(parent.parent, exp.Not):
+                        continue  # o.key IS NULL: deliberate anti-join
+                    f.append(Finding("left_join_where_filter", "warning",
+                                     f"The WHERE condition on {col.sql(dialect='spark')} removes the NULL rows that "
+                                     f"the LEFT JOIN adds for unmatched rows, so the LEFT JOIN acts like an INNER "
+                                     f"JOIN. Move the condition into the ON clause if unmatched rows should stay.",
+                                     col.sql(dialect='spark')))
+                    break
+    # NOT IN (subquery): any NULL in the subquery makes the result empty
+    for n in tree.find_all(exp.Not):
+        inn = n.this
+        if isinstance(inn, exp.In) and inn.args.get("query") is not None:
+            sub = inn.args["query"]
+            subsel = sub.this if isinstance(sub, exp.Subquery) else sub
+            guarded = False
+            sw = subsel.args.get("where") if isinstance(subsel, exp.Select) else None
+            if sw is not None:
+                for isn in sw.find_all(exp.Not):
+                    if isinstance(isn.this, exp.Is) and isinstance(isn.this.expression, exp.Null):
+                        guarded = True
+            if not guarded:
+                f.append(Finding("not_in_subquery", "warning",
+                                 "NOT IN (subquery) returns no rows at all if the subquery returns any NULL. Use "
+                                 "NOT EXISTS, or filter NULLs out inside the subquery.", "NOT IN"))
+    return f
+
+
 # ------------------------------------------------------------------ public
 
 def check(sql, tree=None):
@@ -532,6 +616,11 @@ def check(sql, tree=None):
         if tree is None:
             tree = sqlglot.parse_one(sql, read="spark")
         findings += _structural_checks(tree)
+    except Exception:
+        pass
+    try:
+        if tree is not None:
+            findings += _semantic_checks(sql, tree)
     except Exception:
         pass
     # de-duplicate (same rule + token)
