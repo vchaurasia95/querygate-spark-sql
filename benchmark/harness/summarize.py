@@ -305,6 +305,10 @@ def main():
     out += ["## Header expectations vs measured Spark outcome (ANSI on)", ""] + (mismatch or ["All match."])
     calls = {f"{i}/{s}": g["api_calls"] for (i, s), g in aggs.items()}
     out += ["", "## API calls recorded in result files", "", "```", json.dumps(calls, indent=1), "```", ""]
+    notes = os.path.join(R, "notes.md")  # hand-written findings and decisions, appended verbatim
+    if os.path.exists(notes):
+        with open(notes, encoding="utf-8") as f:
+            out += ["", f.read()]
     with open(os.path.join(R, "report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(out))
     print("\n".join(out))
