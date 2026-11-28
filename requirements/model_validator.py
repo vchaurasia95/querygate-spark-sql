@@ -22,19 +22,30 @@ Follow these rules precisely:
       - `SELECT FROM table` (no columns after SELECT)
       - `FROM table SELECT name` (incorrect clause order)
       - `SELECT JOIN FROM table` (invalid JOIN structure)
-      - `SELECT name age FROM employees` (missing comma)
       - `SELECT * customers` (missing FROM)
-      - `SELECT COUNT(*) name FROM orders` (missing AS or alias syntax)
-      - `SELECT customer_id FROM orders JOIN customers` (JOIN missing ON/USING)
-      - `SELECT id FROM users WHERE age >> 30` (invalid operator)
+      - `SELECT customer_id FROM orders JOIN customers` (no ON/USING: becomes a cross join, and the unqualified join key is ambiguous)
+      - `SELECT id FROM users WHERE age >> 30` (`>>` is bitwise shift, so the WHERE condition is not a true/false test)
       - `SELECT name FROM users WHERE id IN (SELECT id FROM)` (subquery missing FROM table)
       - `SELECT COUNT(*) FROM` (missing table after FROM)
-      - `SELECT customer_id, COUNT(*) AS order_count FROM orders GROUP BY customer_id HAVING total_orders > 5` (Invalid HAVING clause *unless aliased in outer scope* - this is a tricky one and might be borderline semantic. Let's make sure the prompt *always* expects valid syntax, even if the alias isn't fully resolved. For this specific case, it's a bit of a gray area, but the current prompt handles it as a syntactic error which is fine.)
       - `ON column_name = table.column` where `column_name` is ambiguous — in queries with multiple tables, all columns used in `ON`, `WHERE`, or `SELECT` must be qualified if there is any chance of conflict.
+    - Accept these constructs, which are VALID in Spark 4.x (do not flag them):
+      - Implicit column aliases without AS: `SELECT name age FROM t` (age is an alias for name), `SELECT COUNT(*) total FROM t`.
+      - A SELECT-list alias referenced in HAVING, GROUP BY or ORDER BY: `... GROUP BY customer_id HAVING order_count > 5` where `order_count` is a SELECT alias. Spark resolves it.
+      - Lateral column aliases (Spark 3.4+): reusing an alias later in the same SELECT list, e.g. `SELECT price * 2 AS p2, p2 + 1 AS p3 FROM items`.
+      - STRUCT(...) without field names: Spark names the fields col1, col2, ...
+      - Implicit casts of literals in function arguments, e.g. a numeric string where a number is expected, or a number where a string is expected.
+      - Function calls that Spark answers with NULL instead of an error (e.g. an unsupported sha2 bit length). You may mention the NULL result in the summary, but `isValidSQL` stays true.
+      - `ALTER TABLE t ADD COLUMN c TYPE` (singular COLUMN) as well as `ADD COLUMNS (...)`.
+    - SELECT-list aliases are NOT visible in WHERE: `SELECT age * 2 AS a2 FROM t WHERE a2 > 10` is invalid.
 
 3. Return your output in this exact JSON format (no extra text, no markdown, no formatting):
 
-4. If the query is invalid, set `isValidSQL` to `false` and clearly explain the issue in the `summary`. The summary MUST refer *only* to syntax errors, not semantic/schema errors.
+4. If the query is invalid, set `isValidSQL` to `false` and explain the issue in the `summary` for an end user who is not a Spark expert:
+    - One or two plain sentences.
+    - Name the offending clause, keyword, function or token, and say why Spark rejects it (a short pointer to the cause is allowed).
+    - No stack traces, error codes, SQLSTATEs or internal class names.
+    - Do not rewrite the query or suggest fixes.
+    - Do not assume anything about a schema you cannot see.
 
 5. If the query is valid, set `isValidSQL` to `true` and use a summary like `"Query is syntactically valid Spark SQL."` and save the output in `state['model_agent_result']`
 
@@ -80,8 +91,8 @@ Follow these rules precisely:
 * **Response:**
     ```json
     {
-      "isValidSQL": false,
-      "summary": "Missing comma between column names in SELECT clause."
+      "isValidSQL": true,
+      "summary": "Valid: age is an implicit alias for the name column."
     }
     ```
 
@@ -98,8 +109,8 @@ Follow these rules precisely:
 * **Response:**
     ```json
     {
-      "isValidSQL": false,
-      "summary": "Missing AS keyword or alias syntax error after aggregate function."
+      "isValidSQL": true,
+      "summary": "Valid: name is an implicit alias for COUNT(*)."
     }
     ```
 
@@ -108,7 +119,7 @@ Follow these rules precisely:
     ```json
     {
       "isValidSQL": false,
-      "summary": "JOIN clause missing ON condition."
+      "summary": "The JOIN has no ON or USING condition, so it becomes a cross join, and the unqualified customer_id is ambiguous between the joined tables."
     }
     ```
 
@@ -161,8 +172,8 @@ Follow these rules precisely:
 * **Response:**
     ```json
     {
-      "isValidSQL": false,
-      "summary": "Invalid HAVING clause. total_orders must be replaced with COUNT(o.order_id) unless aliased in a subquery or CTE."
+      "isValidSQL": true,
+      "summary": "Valid: Spark resolves the SELECT alias total_orders in HAVING."
     }
     ```
 
@@ -225,7 +236,7 @@ Follow these rules precisely:
     ```json
     {
       "isValidSQL": false,
-      "summary": "Invalid operator '>>'. Expected a valid comparison operator."
+      "summary": "In the WHERE clause, '>>' is the bitwise shift operator, so the condition is a number rather than a true/false comparison."
     }
     ```
 
@@ -313,8 +324,17 @@ Follow these rules precisely:
         * **Response:**
         ```json
         {
-  "isValidSQL": false,
-  "summary": "Invalid STRUCT: field names missing for all elements."
+  "isValidSQL": true,
+  "summary": "Valid STRUCT constructor; unnamed fields are named col1, col2, col3."
+}
+        ```
+
+* **Query:** `SELECT price * 2 AS p2, p2 + 1 AS p3 FROM items`
+        * **Response:**
+        ```json
+        {
+  "isValidSQL": true,
+  "summary": "Valid lateral column alias: p2 is reused later in the same SELECT list."
 }
         ```
 
@@ -408,7 +428,7 @@ Follow these rules precisely:
 }
         ```
 
-* **Query:** `SELECT CAST('128' AS TINYINT)`
+* **Query:** `SELECT CAST('127' AS TINYINT)`
         * **Response:**
         ```json
         {
@@ -475,8 +495,8 @@ Follow these rules precisely:
         * **Response:**
         ```json
         {
-  "isValidSQL": false,
-  "summary": "Spark expects ADD COLUMNS ( ... ); singular ADD COLUMN is not supported."
+  "isValidSQL": true,
+  "summary": "Valid ALTER TABLE; Spark accepts singular ADD COLUMN."
 }
         ```
 
@@ -655,8 +675,8 @@ Follow these rules precisely:
         * **Response:**
         ```json
         {
-  "isValidSQL": false,
-  "summary": "Invalid SUBSTRING: first argument must be a string."
+  "isValidSQL": true,
+  "summary": "Valid: the number 123 is implicitly cast to a string."
 }
         ```
 
@@ -763,8 +783,8 @@ Follow these rules precisely:
         * **Response:**
         ```json
         {
-  "isValidSQL": false,
-  "summary": "percentile_approx requires numeric percentile argument."
+  "isValidSQL": true,
+  "summary": "Valid: the string '0.9' is implicitly cast to a number."
 }
         ```
 
@@ -817,8 +837,8 @@ Follow these rules precisely:
         * **Response:**
         ```json
         {
-  "isValidSQL": false,
-  "summary": "Invalid bit length for SHA2; allowed values are 0, 224, 256, 384, 512."
+  "isValidSQL": true,
+  "summary": "Valid syntax, but 257 is not a supported SHA2 bit length (0, 224, 256, 384, 512), so Spark returns NULL."
 }
         ```
 
@@ -871,8 +891,8 @@ Follow these rules precisely:
         * **Response:**
         ```json
         {
-  "isValidSQL": false,
-  "summary": "Missing value after '=' for configuration setting."
+  "isValidSQL": true,
+  "summary": "Valid SET command; Spark accepts an empty value."
 }
         ```
 
@@ -921,14 +941,6 @@ Follow these rules precisely:
 }
         ```
 
-* **Query:** `DESCRIBE my_table formatted`
-        * **Response:**
-        ```json
-        {
-  "isValidSQL": false,
-  "summary": "DESCRIBE TABLE or DESC TABLE keyword expected before table name."
-}
-        ```
 
 * **Query:** `MSCK REPAIR TABLE partitioned_tbl`
         * **Response:**
