@@ -30,7 +30,7 @@
 ## Caveats
 
 - **heldout2 is not blind to the rule author.** I wrote the heldout2 queries and then the rules, both from the
-  same brief, which listed the rule types before the queries existed. The queries were committed (c4ebb8c)
+  same brief, which listed the rule types before the queries existed. The queries were committed (a7e730b)
   before any rule code, and no query was changed afterwards. But the rule layer was written knowing which
   kinds of faults heldout2 contains, so heldout2 likely overstates how well the rules generalize. A heldout set
   written by someone else is the honest next test.
@@ -38,6 +38,7 @@
   was built to trigger it. Counting a warning as a catch credits the system for pointing at the right
   expression, not for predicting the failure.
 - EXPLAIN timings come from one-row temp views and are a lower bound.
+- **History rewrite (2026-11-28):** commit messages were rewritten locally to drop trailer lines, so every hash changed while trees, authors and author dates stayed the same (old to new map kept outside the repo). The frozen-split claims now point to the new hashes: heldout2 was committed in a7e730b (was c4ebb8c) and the v0.2 held-out split in f1d3fea (was 8f62b91). Author dates still show they were committed before the code that was tested on them.
 
 ## Decisions on ambiguous points (v0.3)
 
