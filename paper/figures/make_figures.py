@@ -1,5 +1,5 @@
 """Regenerate the QueryGate preprint figures from figure_data.json.
-Usage: python make_figures.py  (writes fig1_pipeline, fig2_catches, fig3_categories as .png and .pdf)"""
+Usage: python make_figures.py  (writes fig1_pipeline, fig2_catches, fig3_categories as 400-DPI .png, vector .pdf and .svg)"""
 import json, os
 import matplotlib
 matplotlib.use("Agg")
@@ -11,13 +11,13 @@ DATA = json.load(open(os.path.join(HERE, "figure_data.json")))
 TEXT, TEXT2, GRID = "#191919", "#666666", "#e5e5e5"
 S1, S2, S3, S4 = "#257de0", "#f47230", "#00b894", "#f2a600"   # validated categorical slots 1-4
 MISS = "#bdbdbd"
-plt.rcParams.update({"font.family": "serif", "font.serif": ["Liberation Serif", "Times New Roman", "DejaVu Serif"],
+plt.rcParams.update({"pdf.fonttype": 42, "svg.fonttype": "none", "font.family": "serif", "font.serif": ["Liberation Serif", "Times New Roman", "DejaVu Serif"],
                      "font.size": 10, "axes.edgecolor": TEXT2, "axes.labelcolor": TEXT, "xtick.color": TEXT2,
                      "ytick.color": TEXT, "text.color": TEXT})
 
 def save(fig, name):
-    for ext in ("png", "pdf"):
-        fig.savefig(os.path.join(HERE, f"{name}.{ext}"), dpi=220, bbox_inches="tight", facecolor="white")
+    for ext in ("png", "pdf", "svg"):
+        fig.savefig(os.path.join(HERE, f"{name}.{ext}"), dpi=400, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 def box(ax, x, y, w, h, text, fc="#f3f6fb", ec=S1, bold=False):
