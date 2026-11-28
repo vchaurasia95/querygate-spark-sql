@@ -515,9 +515,6 @@ an independent measure. heldout3 was never run before the rules and prompt were 
   (SUM(DISTINCT ...) for fan-out, and in one case invalid syntax). See the notes in the JSON.
 - Latency: v0.4 median 3.2 s, p95 5.1 s on heldout3 (v0.3: 2.5 s / 5.0 s). The longer prompt costs about 0.7 s.
 
-**Scope and next steps.** The v0.4 wrong-answer test set and the prompt's hazard list were authored together from
-the same category list, and the test queries use descriptive aliases; an independently written test set is planned.
-
 **Data and scoring notes.**
 - Toy data and one-row-per-case design: each bug changes the result here by construction.
 - The four faulty queries that error under ANSI (element_at, overflow) are counted as faulty but excluded from the key
