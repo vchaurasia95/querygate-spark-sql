@@ -1,5 +1,10 @@
 """Programmatic entry point: validate(sql) -> dict.
 
+Pipeline: SQLGlot parse -> deterministic rules -> LLM.
+- SQLGlot ParseError        -> error interpreter (LLM) explains it
+- a certain rule failure    -> verdict "invalid" from the rules, no LLM call
+- otherwise                 -> model validator (LLM); rule warnings are merged in
+
 Each call uses a fresh coordinator and a fresh in-memory ADK session, so
 calls are independent. No module-level side effects.
 """
@@ -9,6 +14,7 @@ import io
 import json
 import re
 import time
+import types as pytypes
 import uuid
 
 from google.adk.runners import Runner
@@ -17,34 +23,45 @@ from google.genai import types
 
 from . import pipeline
 from .custom_agent import coordinator_agent as _coord
+from .tools import rules as _rules
 from .tools.syntax_validator import validate_sql_syntax
 
 _STAGES = {"ModelBasedValidatorAgent": "model_validator",
-           "ErrorInterpreterAgent": "error_interpreter"}
+           "ErrorInterpreterAgent": "error_interpreter",
+           _coord.RULES_AUTHOR: "rules"}
 _FENCED = re.compile(r"`{3}(?:json)?\s*(\{.*?\})\s*`{3}", re.S)
 
 
-def _parse(text):
-    """Return (isValidSQL, summary, output_format, output_error)."""
+def _parse_obj(text):
+    """Return (obj | None, output_format, output_error)."""
     if not text:
-        return None, None, "output_error", "no final response"
+        return None, "output_error", "no final response"
     s = text.strip()
     try:
         obj, fmt = json.loads(s), "json"
     except ValueError:
         m = _FENCED.search(s)
         if not m:
-            return None, None, "output_error", "non-JSON response"
+            return None, "output_error", "non-JSON response"
         try:
             obj, fmt = json.loads(m.group(1)), "fenced_json"
         except ValueError:
-            return None, None, "output_error", "non-JSON response"
+            return None, "output_error", "non-JSON response"
     if not isinstance(obj, dict) or "isValidSQL" not in obj:
-        return None, None, "output_error", "JSON missing isValidSQL"
-    v = obj["isValidSQL"]
-    if isinstance(v, str):
-        v = v.strip().lower() == "true"
-    return bool(v), obj.get("summary"), fmt, None
+        return None, "output_error", "JSON missing isValidSQL"
+    return obj, fmt, None
+
+
+def _truthy(v):
+    return v.strip().lower() == "true" if isinstance(v, str) else bool(v)
+
+
+def _parse(text):
+    """Return (isValidSQL, summary, output_format, output_error)."""
+    obj, fmt, err = _parse_obj(text)
+    if obj is None:
+        return None, None, fmt, err
+    return _truthy(obj["isValidSQL"]), obj.get("summary"), fmt, None
 
 
 async def validate_async(sql: str, model: str = pipeline.MODEL,
@@ -55,11 +72,19 @@ async def validate_async(sql: str, model: str = pipeline.MODEL,
         t0 = time.perf_counter()
         out = validate_sql_syntax(q)
         timing["parser_ms"] = (time.perf_counter() - t0) * 1000
-        timing["llm_start"] = time.perf_counter()
         timing["parser"] = out
+        timing["llm_start"] = time.perf_counter()
+        return out
+
+    def timed_check(q, tree=None):
+        t0 = time.perf_counter()
+        out = _rules.check(q, tree)
+        timing["rules_ms"] = (time.perf_counter() - t0) * 1000
+        timing["llm_start"] = time.perf_counter()
         return out
 
     def before_model(callback_context, llm_request):
+        timing["llm_called"] = True
         if capture_instruction:
             captured["instruction"] = str(llm_request.config.system_instruction)
         return None
@@ -71,34 +96,52 @@ async def validate_async(sql: str, model: str = pipeline.MODEL,
     runner = Runner(agent=coordinator, app_name="querygate", session_service=svc)
     msg = types.Content(role="user", parts=[types.Part(text=sql)])
 
-    final_text, author = None, None
-    original = _coord.validate_sql_syntax
+    final_text, author, findings = None, None, []
+    orig_validate, orig_rules = _coord.validate_sql_syntax, _coord.rule_checks
     _coord.validate_sql_syntax = timed_validate
+    _coord.rule_checks = pytypes.SimpleNamespace(check=timed_check, verdict=_rules.verdict)
     t0 = time.perf_counter()
     try:
         # the coordinator prints debug output; keep the API quiet
         with contextlib.redirect_stdout(io.StringIO()):
             async for ev in runner.run_async(user_id="api", session_id=sid, new_message=msg):
+                if ev.author == _coord.RULES_AUTHOR and ev.actions and ev.actions.state_delta:
+                    findings = ev.actions.state_delta.get("rule_findings", findings)
                 if ev.author in _STAGES and ev.content and ev.content.parts and not ev.partial:
                     txt = "".join(p.text or "" for p in ev.content.parts
                                   if not getattr(p, "thought", False))
                     if txt.strip():
                         final_text, author = txt, ev.author
     finally:
-        _coord.validate_sql_syntax = original
+        _coord.validate_sql_syntax, _coord.rule_checks = orig_validate, orig_rules
     t_end = time.perf_counter()
 
-    verdict, summary, fmt, err = _parse(final_text)
+    obj, fmt, err = _parse_obj(final_text)
+    verdict = _truthy(obj["isValidSQL"]) if obj else None
+    warnings = [f["message"] for f in findings if f["severity"] == "warning"]
+    # Rule warnings are precise; the LLM's warning is used only when no rule
+    # produced one (avoids two messages about the same expression).
+    if obj and verdict and not warnings and _truthy(obj.get("warning", False)):
+        llm_warning = obj.get("warning_message") or obj.get("summary")
+        if llm_warning:
+            warnings.append(llm_warning)
+    stage = _STAGES.get(author)
     parser = timing.get("parser", {})
     result = {
         "isValidSQL": verdict,
-        "summary": summary,
-        "stage": _STAGES.get(author),
+        "warning": bool(verdict and warnings),
+        "warnings": warnings if verdict else [],
+        "summary": obj.get("summary") if obj else None,
+        "stage": stage,
+        "llm_called": bool(timing.get("llm_called")),
+        "rule_findings": findings,
         "parser_valid": parser.get("valid"),
         "parser_message": parser.get("message"),
         "latency_ms": {
             "parser": timing.get("parser_ms"),
-            "llm": (t_end - timing["llm_start"]) * 1000 if "llm_start" in timing else None,
+            "rules": timing.get("rules_ms"),
+            "llm": ((t_end - timing["llm_start"]) * 1000
+                    if timing.get("llm_called") and "llm_start" in timing else None),
             "total": (t_end - t0) * 1000,
         },
         "raw_response": final_text,
@@ -111,6 +154,9 @@ async def validate_async(sql: str, model: str = pipeline.MODEL,
 
 
 def validate(sql: str, model: str = pipeline.MODEL, capture_instruction: bool = False) -> dict:
-    """Validate one Spark SQL query. Returns verdict, summary, deciding stage,
-    per-stage latency (ms) and the raw model response."""
+    """Validate one Spark SQL query. Returns the verdict (isValidSQL), a
+    warning flag with messages for queries that are valid but may fail or
+    silently return NULL at runtime, a summary, the deciding stage
+    ("rules", "model_validator" or "error_interpreter"), per-stage latency
+    (ms) and the raw response."""
     return asyncio.run(validate_async(sql, model, capture_instruction))
