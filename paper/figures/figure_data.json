@@ -1,21 +1,147 @@
 {
-  "_source": "benchmark/results/report.md, branch v0.4-intent of github.com/vchaurasia95/querygate-spark-sql. Catches = faulty queries flagged invalid or warning (heldout3: right-reason hits only). Spark EXPLAIN = faulty queries whose EXPLAIN fails with ANSI on (needs a cluster session and the schema). v0.4 on heldout2/dev60 is a single run; all other LLM results are the majority of 3 runs. Rules-only uses the v0.3 rules on heldout2/dev60 and the v0.4 rules on heldout3.",
-  "catches": {
-    "splits": ["heldout2\n(fails in Spark, n=24)", "dev60\n(fails in Spark, n=32)", "heldout3\n(wrong answer, n=36)"],
-    "n": [24, 32, 36],
-    "systems": {
-      "Spark EXPLAIN": [12, 24, 0],
-      "Rules only": [18, 18, 12],
-      "QueryGate v0.3": [21, 30, 4],
-      "QueryGate v0.4": [21, 32, 33]
-    }
-  },
-  "heldout3_categories": [
-    ["Array bounds", 2, 1, 2], ["Average of averages", 2, 0, 2], ["Boolean precedence", 2, 0, 2],
-    ["Cartesian join", 2, 2, 2], ["COUNT and NULLs", 3, 0, 3], ["Date range", 3, 0, 3],
-    ["DISTINCT masking", 2, 0, 2], ["Fan-out", 3, 0, 3], ["Integer division", 2, 0, 2],
-    ["LEFT JOIN filter", 2, 2, 2], ["NOT IN and NULL", 2, 2, 2], ["NULL comparison", 3, 3, 3],
-    ["Overflow", 2, 0, 0], ["Self-join pairs", 2, 0, 2], ["Sort direction", 2, 0, 1], ["Top-N order", 2, 2, 2]
+ "_source": "benchmark/results/report.md, branch v0.4-intent of github.com/vchaurasia95/querygate-spark-sql. Catches = faulty queries flagged invalid or warning (heldout3: right-reason hits only). Spark EXPLAIN = faulty queries whose EXPLAIN fails with ANSI on (needs a cluster session and the schema). v0.4 on heldout2/dev60 is a single run; all other LLM results are the majority of 3 runs. Rules-only uses the v0.3 rules on heldout2/dev60 and the v0.4 rules on heldout3. heldout3 is split by its ANSI-on outcome: 32 faulty queries complete (30 return a result that differs from the reference, 2 use LIMIT without ORDER BY) and 4 raise runtime errors. Sources: results/wrong-answer-truth/truth.jsonl and results/v0.4-wrong/right_reason.json at tag v0.4.3.",
+ "catches": {
+  "splits": [
+   "heldout2\n(fails in Spark, n=24)",
+   "dev60\n(fails in Spark, n=32)",
+   "heldout3: completes\n(wrong answer, n=32)",
+   "heldout3: runtime\nerror (n=4)"
   ],
-  "_heldout3_categories_columns": ["category", "faulty n", "rules-only right-reason hits", "v0.4 right-reason hits"]
+  "n": [
+   24,
+   32,
+   32,
+   4
+  ],
+  "systems": {
+   "Spark EXPLAIN": [
+    12,
+    24,
+    0,
+    0
+   ],
+   "Rules only": [
+    18,
+    18,
+    11,
+    1
+   ],
+   "QueryGate v0.3": [
+    21,
+    30,
+    3,
+    1
+   ],
+   "QueryGate v0.4": [
+    21,
+    32,
+    31,
+    2
+   ]
+  }
+ },
+ "heldout3_categories": [
+  [
+   "Array bounds",
+   2,
+   1,
+   2
+  ],
+  [
+   "Average of averages",
+   2,
+   0,
+   2
+  ],
+  [
+   "Boolean precedence",
+   2,
+   0,
+   2
+  ],
+  [
+   "Cartesian join",
+   2,
+   2,
+   2
+  ],
+  [
+   "COUNT and NULLs",
+   3,
+   0,
+   3
+  ],
+  [
+   "Date range",
+   3,
+   0,
+   3
+  ],
+  [
+   "DISTINCT masking",
+   2,
+   0,
+   2
+  ],
+  [
+   "Fan-out",
+   3,
+   0,
+   3
+  ],
+  [
+   "Integer division",
+   2,
+   0,
+   2
+  ],
+  [
+   "LEFT JOIN filter",
+   2,
+   2,
+   2
+  ],
+  [
+   "NOT IN and NULL",
+   2,
+   2,
+   2
+  ],
+  [
+   "NULL comparison",
+   3,
+   3,
+   3
+  ],
+  [
+   "Overflow",
+   2,
+   0,
+   0
+  ],
+  [
+   "Self-join pairs",
+   2,
+   0,
+   2
+  ],
+  [
+   "Sort direction",
+   2,
+   0,
+   1
+  ],
+  [
+   "Top-N order",
+   2,
+   2,
+   2
+  ]
+ ],
+ "_heldout3_categories_columns": [
+  "category",
+  "faulty n",
+  "rules-only right-reason hits",
+  "v0.4 right-reason hits"
+ ]
 }

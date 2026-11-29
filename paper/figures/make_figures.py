@@ -53,7 +53,7 @@ def fig1():
 
 def fig2():
     c = DATA["catches"]; names = list(c["systems"]); cols = [S1, S2, S3, S4]
-    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    fig, ax = plt.subplots(figsize=(7.6, 3.7))
     nsplit, nsys = len(c["n"]), len(names); w = 0.19
     for j, name in enumerate(names):
         vals = c["systems"][name]
@@ -62,7 +62,7 @@ def fig2():
         ax.bar(xs, pct, w, color=cols[j], label=name, zorder=3)
         for x, p, v, n in zip(xs, pct, vals, c["n"]):
             ax.text(x, p + 1.5, f"{v}/{n}", ha="center", va="bottom", fontsize=7.5, color=TEXT)
-    ax.set_xticks(range(nsplit)); ax.set_xticklabels(c["splits"])
+    ax.set_xticks(range(nsplit)); ax.set_xticklabels(c["splits"], fontsize=8.5)
     ax.set_ylabel("Faulty queries flagged (%)"); ax.set_ylim(0, 112)
     ax.yaxis.grid(True, color=GRID, zorder=0); ax.set_axisbelow(True)
     for s in ("top", "right"): ax.spines[s].set_visible(False)
