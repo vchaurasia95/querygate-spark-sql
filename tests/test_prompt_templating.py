@@ -1,37 +1,44 @@
-"""The prompts must render through ADK's state templating: {sql_to_validate}
-and {error} are substituted, and literal JSON braces in the examples survive
-(ADK leaves any {...} group whose content is not an identifier untouched)."""
+"""The prompts render their {sql_to_validate} / {error} placeholders the way the
+benchmarked ADK version did, and JSON braces in the examples survive."""
 import asyncio
 from types import SimpleNamespace
 
-from google.adk.utils.instructions_utils import inject_session_state
+import pytest
 
-from querygate.requirements.error_interpreter import ERROR_INTERPRETER_PROMPT
-from querygate.requirements.model_validator import MODEL_VALIDATOR_PROMPT
+from querygate_spark.prompts import ERROR_INTERPRETER_PROMPT, MODEL_VALIDATOR_PROMPT, render
 
 SQL = "SELECT name FROM users WHERE id = 7"
 ERR = "Syntax error: Unexpected token"
 
 
-def _render(template, state):
-    ctx = SimpleNamespace(
-        _invocation_context=SimpleNamespace(
-            session=SimpleNamespace(state=state, app_name="t", user_id="u", id="s"),
-            artifact_service=None),
-        agent_name="test")
-    return asyncio.run(inject_session_state(template, ctx))
-
-
 def test_model_validator_prompt_substitutes_sql():
-    out = _render(MODEL_VALIDATOR_PROMPT, {"sql_to_validate": SQL})
-    assert SQL in out
-    assert "{sql_to_validate}" not in out
-    assert "session.state" not in out
+    out = render(MODEL_VALIDATOR_PROMPT, {"sql_to_validate": SQL})
+    assert SQL in out and "{sql_to_validate}" not in out
     assert '"isValidSQL": false' in out  # JSON examples intact
 
 
 def test_error_interpreter_prompt_substitutes_sql_and_error():
-    out = _render(ERROR_INTERPRETER_PROMPT, {"sql_to_validate": SQL, "error": ERR})
+    out = render(ERROR_INTERPRETER_PROMPT, {"sql_to_validate": SQL, "error": ERR})
     assert SQL in out and ERR in out
     assert "{error}" not in out and "{sql_to_validate}" not in out
-    assert '"isValidSQL": false' in out
+
+
+def test_missing_variable_raises_like_adk():
+    with pytest.raises(KeyError):
+        render("check {sql_to_validate}", {})
+
+
+def test_non_identifier_braces_untouched():
+    t = 'return {"isValidSQL": true} and {x y}'
+    assert render(t, {"x": 1}) == t
+
+
+def test_matches_adk_renderer_when_available():
+    adk = pytest.importorskip("google.adk.utils.instructions_utils")
+    ctx = SimpleNamespace(_invocation_context=SimpleNamespace(
+        session=SimpleNamespace(state={"sql_to_validate": SQL, "error": ERR}, app_name="t", user_id="u", id="s"),
+        artifact_service=None), agent_name="t")
+    for prompt in (MODEL_VALIDATOR_PROMPT, ERROR_INTERPRETER_PROMPT):
+        ours = render(prompt, {"sql_to_validate": SQL, "error": ERR})
+        theirs = asyncio.run(adk.inject_session_state(prompt, ctx))
+        assert ours == theirs

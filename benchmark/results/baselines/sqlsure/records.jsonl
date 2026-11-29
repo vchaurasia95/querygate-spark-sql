@@ -1,0 +1,170 @@
+{"id": "add_column_singular", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 180.3951000001689, "error": null, "violations": []}
+{"id": "agg_no_groupby", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.3307999995740829, "error": null, "violations": []}
+{"id": "alias_in_having", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.3787000005104346, "error": null, "violations": []}
+{"id": "ambig_on", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.33179999991261866, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between users and orders \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "and_ampamp", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.12700000024779, "error": "ParseError: Invalid expression / Unexpected token. Line 1, Col: 14.\n  SELECT TRUE \u001b[4m&&\u001b[0m FALSE", "violations": []}
+{"id": "array_mixed", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.2060999995592283, "error": null, "violations": []}
+{"id": "bad_regex", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.2027000000452972, "error": null, "violations": []}
+{"id": "bad_timestamp", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.20620000032067765, "error": null, "violations": []}
+{"id": "cast_abc_int", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.1810000003388268, "error": null, "violations": []}
+{"id": "div_zero", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.11790000007749768, "error": null, "violations": []}
+{"id": "invalid_date", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.15070000063133193, "error": null, "violations": []}
+{"id": "join_no_on", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.19249999968451448, "error": null, "violations": []}
+{"id": "map_odd", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.1747999995131977, "error": "IndexError: list index out of range", "violations": []}
+{"id": "missing_comma", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.15750000056868885, "error": null, "violations": []}
+{"id": "percentile_str", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.19299999985378236, "error": null, "violations": []}
+{"id": "select_alias_where", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.2044000002570101, "error": null, "violations": []}
+{"id": "sha2_257", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.13069999931758502, "error": null, "violations": []}
+{"id": "struct_unnamed", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.19840000004478497, "error": null, "violations": []}
+{"id": "tinyint_overflow", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.1508999994257465, "error": null, "violations": []}
+{"id": "v_case", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.24569999914092477, "error": null, "violations": []}
+{"id": "v_cte", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.43850000020029256, "error": null, "violations": []}
+{"id": "v_date", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.17219999972439837, "error": null, "violations": []}
+{"id": "v_having", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.21879999985685572, "error": null, "violations": []}
+{"id": "v_join", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.5113000006531365, "error": null, "violations": []}
+{"id": "v_lateral_alias", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.22790000002714805, "error": null, "violations": []}
+{"id": "v_struct", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.21350000042730244, "error": null, "violations": []}
+{"id": "v_subq", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.2601999995022197, "error": null, "violations": []}
+{"id": "v_union", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.20059999951627105, "error": null, "violations": []}
+{"id": "v_window", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.2791999995679362, "error": null, "violations": []}
+{"id": "window_in_where", "split": "dev", "run": 1, "model": "model_benchmark", "latency_ms": 0.24669999947946053, "error": null, "violations": []}
+{"id": "h_agg_in_where", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.24599999960628338, "error": null, "violations": []}
+{"id": "h_alias_in_join_on", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.835900000311085, "error": null, "violations": []}
+{"id": "h_case_no_end", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.1548000000184402, "error": "ParseError: Expected END after CASE. Line 1, Col: 49.\n  SELECT CASE WHEN age > 30 THEN 'old' ELSE \u001b[4m'young'\u001b[0m FROM users", "violations": []}
+{"id": "h_cast_col_int", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.22630000057688449, "error": null, "violations": []}
+{"id": "h_date_format_bad_letter", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.2096999996865634, "error": null, "violations": []}
+{"id": "h_div_zero_col", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.21949999973003287, "error": null, "violations": []}
+{"id": "h_double_where", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.14420000024983892, "error": "ParseError: Found multiple 'WHERE' clauses. Line 1, Col: 43.\n  SELECT name FROM users WHERE age > 30 \u001b[4mWHERE\u001b[0m id = 1", "violations": []}
+{"id": "h_element_at_oob", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.20529999983409652, "error": null, "violations": []}
+{"id": "h_int_overflow_col", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.1706000002741348, "error": null, "violations": []}
+{"id": "h_nested_agg", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.18219999947177712, "error": null, "violations": []}
+{"id": "h_nonagg_col", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.22249999983614543, "error": null, "violations": []}
+{"id": "h_order_before_group", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.23129999954107916, "error": null, "violations": []}
+{"id": "h_regexp_col_bad_pattern", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.17939999997906853, "error": null, "violations": []}
+{"id": "h_round_arity", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.16529999993508682, "error": null, "violations": []}
+{"id": "h_to_date_col", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.18790000012813834, "error": null, "violations": []}
+{"id": "h_trailing_comma", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.14069999997445848, "error": null, "violations": []}
+{"id": "h_unbalanced_paren", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.1536999998279498, "error": "ParseError: Expecting ). Line 1, Col: 50.\n  SELECT name FROM users WHERE (age > 30 AND id < \u001b[4m10\u001b[0m", "violations": []}
+{"id": "h_union_col_count", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.3048999997190549, "error": null, "violations": []}
+{"id": "h_v_alias_orderby", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.1922999999806052, "error": null, "violations": []}
+{"id": "h_v_cross_join", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.2235000001746812, "error": null, "violations": [{"rule": "CROSS_JOIN", "severity": "error", "message": "Join to prod has no join predicate \u2014 cartesian product.", "fix": "Add an ON clause using the declared keys for prod."}, {"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between users and prod \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "h_v_element_at_ok", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.20279999989725184, "error": null, "violations": []}
+{"id": "h_v_groupby_ordinal", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.2007000002777204, "error": null, "violations": []}
+{"id": "h_v_having_alias_sum", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.25920000007317867, "error": null, "violations": []}
+{"id": "h_v_implicit_alias_agg", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.2195999995819875, "error": null, "violations": []}
+{"id": "h_v_join_using", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.2297000000908156, "error": null, "violations": []}
+{"id": "h_v_lateral_len", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.22700000045006163, "error": null, "violations": []}
+{"id": "h_v_regexp_ok", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.18319999981031287, "error": null, "violations": []}
+{"id": "h_v_try_cast", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.2043999993475154, "error": null, "violations": []}
+{"id": "h_v_try_divide", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.19009999959962443, "error": null, "violations": []}
+{"id": "h_v_window_subq", "split": "heldout", "run": 1, "model": "model_benchmark", "latency_ms": 0.37710000015067635, "error": null, "violations": []}
+{"id": "h2_agg_bare_col", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1754000004439149, "error": null, "violations": []}
+{"id": "h2_alias_where_amt", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.226900000598107, "error": null, "violations": []}
+{"id": "h2_array_index_column", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1708999998299987, "error": null, "violations": []}
+{"id": "h2_cast_str_bigint", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.18770000042422907, "error": null, "violations": []}
+{"id": "h2_cast_str_date", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.18710000040300656, "error": null, "violations": []}
+{"id": "h2_create_missing_comma", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.11509999967529438, "error": "ParseError: Expecting ). Line 1, Col: 28.\n  CREATE TABLE t2 (id INT \u001b[4mname\u001b[0m STRING) USING parquet", "violations": []}
+{"id": "h2_date_format_week", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.28079999992769444, "error": null, "violations": []}
+{"id": "h2_div_by_column", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1868999997896026, "error": null, "violations": []}
+{"id": "h2_element_at_zero", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.16460000006190967, "error": null, "violations": []}
+{"id": "h2_from_without_table", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.11079999967478216, "error": "ParseError: Expected table name but got <Token token_type: TokenType.WHERE, text: WHERE, line: 1, col: 26, start: 21, end: 25, comments: []>. Line 1, Col: 26.\n  SELECT id, name FROM \u001b[4mWHERE\u001b[0m age > 3", "violations": []}
+{"id": "h2_having_ungrouped", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.24450000000797445, "error": null, "violations": []}
+{"id": "h2_in_list_unclosed", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.12349999997240957, "error": "ParseError: Expecting ). Line 1, Col: 38.\n  SELECT id FROM users WHERE id IN (1, \u001b[4m2\u001b[0m", "violations": []}
+{"id": "h2_int_add_overflow", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.15160000020841835, "error": null, "violations": []}
+{"id": "h2_join_ambiguous_name", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.23409999994328246, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between users and customers \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "h2_mod_by_column", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.15410000014526304, "error": null, "violations": []}
+{"id": "h2_order_by_empty", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.10689999999158317, "error": "ParseError: Required keyword: 'expressions' missing for <class 'sqlglot.expressions.query.Order'>. Line 1, Col: 29.\n  SELECT id FROM users \u001b[4mORDER BY\u001b[0m", "violations": []}
+{"id": "h2_regexp_replace_dangling", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.17500000012660166, "error": null, "violations": []}
+{"id": "h2_rlike_open_bracket", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.15910000001895241, "error": null, "violations": []}
+{"id": "h2_to_date_mismatch", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.178799999957846, "error": null, "violations": []}
+{"id": "h2_unix_ts_letter_n", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1754000004439149, "error": null, "violations": []}
+{"id": "h2_unknown_qualifier", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1291999997192761, "error": null, "violations": []}
+{"id": "h2_using_missing_col", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.23630000032426324, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between users and orders \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "h2_v_alias_group_by", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.234499999351101, "error": null, "violations": []}
+{"id": "h2_v_const_with_agg", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.27829999999084976, "error": null, "violations": []}
+{"id": "h2_v_date_format_ok", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1984999998967396, "error": null, "violations": []}
+{"id": "h2_v_element_at_one", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.16109999978652922, "error": null, "violations": []}
+{"id": "h2_v_group_by_all", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.20789999962289585, "error": null, "violations": []}
+{"id": "h2_v_leap_day", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1588000004630885, "error": null, "violations": []}
+{"id": "h2_v_nullif_div", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.2086000004055677, "error": null, "violations": []}
+{"id": "h2_v_regex_escape", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.18309999995835824, "error": null, "violations": []}
+{"id": "h2_v_rlike_class", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.1720000000204891, "error": null, "violations": []}
+{"id": "h2_v_to_date_match", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.17599999955564272, "error": null, "violations": []}
+{"id": "h2_v_try_cast", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.17890000071929535, "error": null, "violations": []}
+{"id": "h2_v_try_divide", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.16849999974510865, "error": null, "violations": []}
+{"id": "h2_v_try_element_at", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.16139999934239313, "error": null, "violations": []}
+{"id": "h2_v_widen_then_add", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.190600000678387, "error": null, "violations": []}
+{"id": "h2_v_window_agg_no_group", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.19699999938893598, "error": null, "violations": []}
+{"id": "h2_v_window_subquery", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.3758999991987366, "error": null, "violations": []}
+{"id": "h2_window_in_groupby", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.23160000000643777, "error": null, "violations": []}
+{"id": "h2_window_in_having", "split": "heldout2", "run": 1, "model": "model_benchmark", "latency_ms": 0.2638000005390495, "error": null, "violations": []}
+{"id": "c_cast_double_ratio", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.28019999990647193, "error": null, "violations": []}
+{"id": "c_cheapest_asc", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21920000017416896, "error": null, "violations": []}
+{"id": "c_comma_join_with_where", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.48740000056568533, "error": null, "violations": [{"rule": "ADDITIVITY", "severity": "error", "message": "SUM(unit_price) is invalid \u2014 unit_price is non-additive.", "fix": "Use AVG/MEDIAN at [item_id] grain, or recompute from the underlying additive components."}]}
+{"id": "c_count_distinct_orders", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4951999999320833, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between customers and order_items \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "c_count_star", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21910000032221433, "error": null, "violations": []}
+{"id": "c_date_between_on_dates", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2936000000772765, "error": null, "violations": []}
+{"id": "c_exists_paid_total", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4063000005771755, "error": null, "violations": []}
+{"id": "c_explicit_join_names", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2804000005198759, "error": null, "violations": []}
+{"id": "c_half_open_july", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.28170000041427556, "error": null, "violations": []}
+{"id": "c_is_not_null_count", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21850000030099181, "error": null, "violations": []}
+{"id": "c_is_null_coupon", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21560000004683388, "error": null, "violations": []}
+{"id": "c_is_null_region_count", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2088999999614316, "error": null, "violations": []}
+{"id": "c_left_join_filter_in_on", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.42639999992388766, "error": null, "violations": [{"rule": "FANOUT", "severity": "warning", "message": "COUNT(order_id) after one-to-many join to ['orders'] \u2014 this counts orders rows, not customers rows. If you meant to count customers, the result is inflated.", "fix": "To count customers, use COUNT(DISTINCT customer_id); to count orders rows, this query is fine as written."}]}
+{"id": "c_left_join_is_null_anti", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.31459999991056975, "error": null, "violations": []}
+{"id": "c_not_exists_orders", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.41120000059891026, "error": null, "violations": []}
+{"id": "c_not_in_filtered_nulls", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.32749999991210643, "error": null, "violations": []}
+{"id": "c_parenthesized_or", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.27659999977913685, "error": null, "violations": []}
+{"id": "c_preaggregated_join", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.5768999999418156, "error": null, "violations": []}
+{"id": "c_self_join_with_inequality", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.5048000002716435, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between customers and customers \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "c_top2_order_by", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.3673999999591615, "error": null, "violations": []}
+{"id": "c_top_spenders_desc", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4985999994460144, "error": null, "violations": []}
+{"id": "c_try_element_at", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.18359999921813142, "error": null, "violations": []}
+{"id": "c_weighted_average", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4674000001614331, "error": null, "violations": []}
+{"id": "c_widened_increment", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.23299999975279206, "error": null, "violations": []}
+{"id": "f_and_or_customers", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.35060000027442584, "error": null, "violations": []}
+{"id": "f_and_or_regions", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2613000006022048, "error": null, "violations": []}
+{"id": "f_avg_of_avgs_amount", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.36839999938820256, "error": null, "violations": []}
+{"id": "f_avg_of_avgs_qty", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.3606999998737592, "error": null, "violations": []}
+{"id": "f_between_july", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.19739999970624922, "error": null, "violations": []}
+{"id": "f_between_single_day", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2106000001731445, "error": null, "violations": []}
+{"id": "f_comma_join_names", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.22499999977299012, "error": null, "violations": [{"rule": "CROSS_JOIN", "severity": "error", "message": "Join to customers has no join predicate \u2014 cartesian product.", "fix": "Add an ON clause using the declared keys for customers."}]}
+{"id": "f_comma_join_revenue", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.32980000014504185, "error": null, "violations": [{"rule": "ADDITIVITY", "severity": "error", "message": "SUM(unit_price) is invalid \u2014 unit_price is non-additive.", "fix": "Use AVG/MEDIAN at [item_id] grain, or recompute from the underlying additive components."}, {"rule": "CROSS_JOIN", "severity": "error", "message": "Join to products has no join predicate \u2014 cartesian product.", "fix": "Add an ON clause using the declared keys for products."}]}
+{"id": "f_count_col_amount", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21050000032118987, "error": null, "violations": []}
+{"id": "f_count_col_coupon_total", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.15529999927821336, "error": null, "violations": []}
+{"id": "f_count_col_region_total", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.15140000050450908, "error": null, "violations": []}
+{"id": "f_distinct_masks_count", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.30019999940122943, "error": null, "violations": []}
+{"id": "f_distinct_masks_sum", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4610999994838494, "error": null, "violations": []}
+{"id": "f_element_at_third", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.18309999995835824, "error": null, "violations": []}
+{"id": "f_eq_null_coupon", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.25120000009337673, "error": null, "violations": []}
+{"id": "f_eq_null_region_count", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.20479999966482865, "error": null, "violations": []}
+{"id": "f_fanout_items_sum", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.3682999995362479, "error": null, "violations": [{"rule": "FANOUT", "severity": "error", "message": "SUM(amount) after one-to-many join to ['order_items'] \u2014 amount will be double-counted.", "fix": "Pre-aggregate orders to [order_id] in a CTE before joining ['order_items']."}]}
+{"id": "f_fanout_order_count", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.45540000064647757, "error": null, "violations": [{"rule": "FANOUT", "severity": "warning", "message": "COUNT(order_id) after one-to-many join to ['orders'] \u2014 this counts orders rows, not customers rows. If you meant to count customers, the result is inflated.", "fix": "To count customers, use COUNT(DISTINCT customer_id); to count orders rows, this query is fine as written."}, {"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between customers and order_items \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "f_fanout_payments_sum", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.29119999999238644, "error": null, "violations": [{"rule": "FANOUT", "severity": "error", "message": "SUM(amount) after one-to-many join to ['payments'] \u2014 amount will be double-counted.", "fix": "Pre-aggregate orders to [order_id] in a CTE before joining ['payments']."}]}
+{"id": "f_int_div_avg", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2051999999821419, "error": null, "violations": []}
+{"id": "f_int_div_ratio", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21359999936976237, "error": null, "violations": []}
+{"id": "f_last_tag_off_by_one", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21019999985583127, "error": null, "violations": []}
+{"id": "f_left_join_where_method", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4582999999911408, "error": null, "violations": []}
+{"id": "f_left_join_where_status", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4088000005140202, "error": null, "violations": [{"rule": "FANOUT", "severity": "warning", "message": "COUNT(order_id) after one-to-many join to ['orders'] \u2014 this counts orders rows, not customers rows. If you meant to count customers, the result is inflated.", "fix": "To count customers, use COUNT(DISTINCT customer_id); to count orders rows, this query is fine as written."}]}
+{"id": "f_limit_cheapest_product", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.17049999951268546, "error": null, "violations": []}
+{"id": "f_limit_top2_orders", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.3094000003329711, "error": null, "violations": []}
+{"id": "f_neq_null_coupon_count", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2122999994753627, "error": null, "violations": []}
+{"id": "f_not_in_orders", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.34899999991466757, "error": null, "violations": []}
+{"id": "f_not_in_payments", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.2693999995244667, "error": null, "violations": []}
+{"id": "f_overflow_doubled_sum", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.18840000029740622, "error": null, "violations": []}
+{"id": "f_overflow_increment", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.1661000005697133, "error": null, "violations": []}
+{"id": "f_self_join_customer_pairs", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4607999999279855, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between customers and customers \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "f_self_join_product_pairs", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4557999991448014, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between products and products \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "f_sort_lowest_price_desc", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.21670000023732428, "error": null, "violations": []}
+{"id": "f_sort_top_spenders_asc", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.5254999996395782, "error": null, "violations": []}
+{"id": "f_through_june_30", "split": "heldout3", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.1812999998946907, "error": null, "violations": []}
+{"id": "d_eq_null_tier", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.16899999991437653, "error": null, "violations": []}
+{"id": "d_events_pairs_same_day", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.3597999993871781, "error": null, "violations": [{"rule": "UNDECLARED_JOIN", "severity": "warning", "message": "No declared relationship between events and events \u2014 cardinality is unknown, so aggregates cannot be verified.", "fix": "Declare the join (cardinality + keys) in the semantic model, or route through a declared path."}]}
+{"id": "d_fanout_payment_count", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.41000000055646524, "error": null, "violations": [{"rule": "FANOUT", "severity": "warning", "message": "COUNT(*) after one-to-many join to ['payments'] \u2014 this counts payments rows, not orders rows. If you meant to count orders, the result is inflated.", "fix": "To count orders, use COUNT(DISTINCT order_id); to count payments rows, this query is fine as written."}]}
+{"id": "d_latest_event_no_order", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.17660000048635993, "error": null, "violations": []}
+{"id": "d_left_join_where_events", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.5050999998275074, "error": null, "violations": [{"rule": "FANOUT", "severity": "warning", "message": "COUNT(event_id) after one-to-many join to ['events'] \u2014 this counts events rows, not customers rows. If you meant to count customers, the result is inflated.", "fix": "To count customers, use COUNT(DISTINCT customer_id); to count events rows, this query is fine as written."}]}
+{"id": "d_ok_is_null_amount", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.18459999955666717, "error": null, "violations": []}
+{"id": "d_ok_latest_event", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.19280000014987309, "error": null, "violations": []}
+{"id": "d_ok_left_join_on_events", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.4257000000507105, "error": null, "violations": [{"rule": "FANOUT", "severity": "warning", "message": "COUNT(event_id) after one-to-many join to ['events'] \u2014 this counts events rows, not customers rows. If you meant to count customers, the result is inflated.", "fix": "To count customers, use COUNT(DISTINCT customer_id); to count events rows, this query is fine as written."}]}
+{"id": "d_ok_login_rate", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.26369999977760017, "error": null, "violations": []}
+{"id": "d_ok_paid_per_method", "split": "wrong_dev", "run": 1, "model": "model_wrong_answer", "latency_ms": 0.22430000080930768, "error": null, "violations": []}

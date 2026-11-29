@@ -35,6 +35,12 @@ public Spark SQL behavior (Apache Spark 4.0.1).
   from the SQL text) or `data_dependent` (it depends on the data; the
   one-row `payments` table is built to trigger it, and Spark was run to
   confirm that it does).
+- **heldout3** (60 queries) and **wrong_dev** (10): wrong-answer queries
+  (`queries/wrong_answer/`) with their own toy schema
+  (`queries/wrong_answer/data/schema.sql`). Written from scratch. Frozen in a
+  commit made before any v0.4 prompt or rule change. Only wrong_dev may be used
+  for tuning. Labels are measured by comparing each query with a reference query
+  on Spark (`harness/wrong_answer_truth.py`).
 
 ## Labels
 

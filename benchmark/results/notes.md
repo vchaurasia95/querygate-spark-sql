@@ -64,3 +64,76 @@
 
 The v0.1 → v0.2 results (dev and heldout) are reproduced in the "Older splits" tables above. The v0.2 blind pairs
 are in `v0.2/message_pairs.md`.
+
+## v0.4 notes: wrong-answer benchmark
+
+**Setup.** The input to QueryGate is the SQL alone; there is no intent input. heldout3 (60 queries: 36 faulty, 24
+correct) was frozen in commit f28c240, before the v0.4 lint rules (a44bbf6) and the prompt (5ded652). The prompt was
+tuned only on wrong_dev (10 queries, 3 passes). Two wrong_dev queries became prompt examples, so wrong_dev is no longer
+an independent measure. heldout3 was never run before the rules and prompt were committed.
+
+**Findings.**
+- On the key set (20 faulty heldout3 queries that Spark runs without error and the deterministic rules miss), v0.4 catches
+  19 for the right reason, all as warnings and all 3/3 except one at 2/3. v0.3 catches none (one flag gives the wrong
+  reason). The miss is f_sort_top_spenders_asc (ORDER BY ... ASC inside a CTE named top_2_customers_by_spend).
+- Over all 36 faulty queries: v0.4 has 33 right-reason hits, rules-only 12 (+1 wrong reason), v0.3 4 (+2 wrong reason).
+  v0.4 misses both INT-overflow queries and the CTE sort-direction query.
+- 0 false alarms (invalid on a correct query) for every system. Noise: v0.4 has 3 warnings on correct controls. All 3
+  come from the v0.3-era runtime-risk rules (CAST to DOUBLE/BIGINT, division by SUM(...)), not from the new prompt or lint.
+- Strict right-reason check: every majority flag on a faulty query was read by hand against the `fault` header
+  (`v0.4-wrong/right_reason.json`). Three flags name the wrong reason: the division-by-zero rule on the two DIV queries,
+  where the bug is truncation (rules-only 1, v0.3 2). Several v0.4 messages name the right bug but suggest a poor fix
+  (SUM(DISTINCT ...) for fan-out, and in one case invalid syntax). See the notes in the JSON.
+- Latency: v0.4 median 3.2 s, p95 5.1 s on heldout3 (v0.3: 2.5 s / 5.0 s). The longer prompt costs about 0.7 s.
+
+**Data and scoring notes.**
+- Toy data and one-row-per-case design: each bug changes the result here by construction.
+- The four faulty queries that error under ANSI (element_at, overflow) are counted as faulty but excluded from the key
+  table, which is restricted to queries Spark runs without error.
+
+**Decisions.**
+- Semantic lint findings are warnings, never "invalid": Spark runs these queries, and "invalid" is kept for queries Spark
+  rejects. So they do not skip the LLM.
+- The LLM's own warning is now kept next to rule warnings unless it repeats a rule finding. Before, any rule warning
+  dropped the LLM's warning, which on wrong_dev hid the self-join bug the LLM had found.
+- Rules-only was run once (deterministic). v0.4 and v0.3 were run 3 times each. v0.3 ran from a worktree of tag v0.3.
+- Ground truth excludes the optimizer rule ConvertToLocalRelation for the EXPLAIN check (see the wrong_answer README).
+- Integer division is only possible with DIV in Spark ("/" returns a fractional result). The two integer-division queries
+  use DIV.
+
+## Baselines notes
+
+- Pre-registration: `baselines/SCORING.md`, the sqlsure rulebooks and the plain-LLM prompt were committed (9a5e9f4)
+  before any baseline run. Two clarifications made after running are recorded in the SCORING.md addendum: sqlsure
+  FANOUT at warning severity was mapped to warning, and the plain-LLM client was pinned to API v1beta after a first run
+  in which every request was rejected.
+- Versions: SQLFluff 4.5.0 (`sparksql`), sqlsure 0.1.1 (sqlglot 30.35.0, `spark` dialect), gemini-2.5-flash through
+  google-genai 3.6.1.
+- **The plain LLM matches v0.4 on heldout3.** With a short generic prompt (no rules, no examples, no hazard list) it
+  gets 33/36 right-reason hits (v0.4: 33) and 19/20 on the key set (v0.4: 19), with 0 false alarms and 2 noise warnings
+  (v0.4: 0 and 3). It catches f_sort_top_spenders_asc, which v0.4 misses, and misses f_avg_of_avgs_qty, which v0.4
+  catches. On this set, v0.4's hazard prompt adds no measurable detection over the same model with a plain prompt. It
+  is more stable (1 flip vs 5 over 3 runs).
+- On the earlier splits the plain LLM is noisier than v0.4. Across dev, heldout and heldout2 it has 5 false alarms and
+  7 noise warnings (v0.4: 0 and 2), 6 misses (v0.4: 3) and 12 flips. v0.4 there is a single run.
+- **sqlsure** catches only fan-out and cartesian joins that its declared rules cover (4/36 right reason on heldout3,
+  2/20 on the key set). Two FANOUT warnings point at the customers->orders join rather than the actual bug. It reports
+  "can't verify" for 4 heldout3 queries. It cannot analyse the 9 grammar-error queries (sqlglot parse failures,
+  counted valid as pre-registered). It is designed for declared semantic rules (grain, additivity), not general
+  wrong-answer review, so most heldout3 categories are outside its scope.
+- **SQLFluff**: the correctness rules give 5/36 right-reason hits on heldout3 (CV05 for = NULL, AM09 for LIMIT without
+  ORDER BY), with 9 wrong-reason flags (AM05, RF02). The all-rules variant flags 32/36 faulty queries but 24/24
+  controls as well, almost all with layout and style codes. SQLFluff's sparksql parser reports a parse error on 9
+  queries, all of which are real grammar errors.
+- Spark EXPLAIN flags dev's `add_column_singular` as invalid only because the harness uses temp views (ALTER TABLE
+  needs a table). This is a harness artifact, already noted for the earlier splits.
+- Where a baseline beats v0.4: the two schema-dependent join errors on heldout2 (Spark EXPLAIN, SQLFluff RF rules and
+  the plain LLM catch them); v0.4's noise warnings on 5 controls, which come from the v0.3-era runtime-risk rules; and
+  f_sort_top_spenders_asc (plain LLM).
+- **Runtime-only faults on heldout2** (12 queries that fail only when run): the plain LLM flags 11/12 by majority, but
+  only 9/12 for the right reason. On h2_array_index_column it blames column types instead of the index being out of
+  range; on h2_date_format_week it says 'ww' is not ISO week numbering instead of that Spark rejects week-based
+  letters. It is unstable on 3: h2_div_by_column (invalid/warning/warning), h2_mod_by_column (warning/warning/invalid)
+  and h2_to_date_mismatch (warning/valid/warning, flagged in 2 of 3 runs). Rules-only, v0.3 and v0.4 flag 11/12, all
+  11 for the right reason, with no flips. Their 5 invalid verdicts come from the rules without an LLM call. All four
+  miss h2_int_add_overflow.

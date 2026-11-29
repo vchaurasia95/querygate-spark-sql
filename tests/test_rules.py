@@ -1,7 +1,7 @@
 """Unit tests for the deterministic rule layer (no API calls)."""
 import pytest
 
-from querygate.tools import rules
+from querygate_spark import rules
 
 
 def kinds(sql):

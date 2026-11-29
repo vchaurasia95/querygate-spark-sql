@@ -1,4 +1,4 @@
-from querygate.tools.syntax_validator import validate_sql_syntax
+from querygate_spark.parser import validate_sql_syntax
 
 
 def test_valid_query_parses():

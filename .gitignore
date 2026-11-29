@@ -1,4 +1,11 @@
 .env
+.env.*
+*.env
 # Python byte‑code cache
 __pycache__/
 *.py[cod]
+
+# packaging
+dist/
+build/
+*.egg-info/

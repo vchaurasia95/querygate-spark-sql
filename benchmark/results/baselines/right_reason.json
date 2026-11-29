@@ -1,0 +1,350 @@
+{
+ "SQLFluff (all rules)": {
+  "f_and_or_customers": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_and_or_regions": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_avg_of_avgs_amount": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'LT05', 'LT09', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_avg_of_avgs_qty": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'LT05', 'LT09', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_between_july": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_between_single_day": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_comma_join_names": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'LT09'] are about style/qualification, not the bug"
+  },
+  "f_comma_join_revenue": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'LT05', 'LT09', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_count_col_amount": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT09', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_distinct_masks_count": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'AM05', 'LT05', 'ST09'] are about style/qualification, not the bug"
+  },
+  "f_distinct_masks_sum": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'AM05', 'LT05', 'LT09', 'LT14', 'ST09'] are about style/qualification, not the bug"
+  },
+  "f_element_at_third": {
+   "reason": "wrong",
+   "note": "codes ['LT09'] are about style/qualification, not the bug"
+  },
+  "f_eq_null_coupon": {
+   "reason": "right",
+   "note": "CV05 names the NULL comparison; other codes in the message are layout/style"
+  },
+  "f_eq_null_region_count": {
+   "reason": "right",
+   "note": "CV05 names the NULL comparison; other codes in the message are layout/style"
+  },
+  "f_fanout_items_sum": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'AM05', 'LT05', 'LT09', 'LT14', 'ST09'] are about style/qualification, not the bug"
+  },
+  "f_fanout_order_count": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'AM05', 'LT05', 'LT09', 'LT14', 'ST09'] are about style/qualification, not the bug"
+  },
+  "f_fanout_payments_sum": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'AM05', 'LT05', 'ST09'] are about style/qualification, not the bug"
+  },
+  "f_int_div_ratio": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT09', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_last_tag_off_by_one": {
+   "reason": "wrong",
+   "note": "codes ['LT09'] are about style/qualification, not the bug"
+  },
+  "f_left_join_where_method": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'CP03', 'LT05', 'LT09', 'LT14', 'ST09'] are about style/qualification, not the bug"
+  },
+  "f_left_join_where_status": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'LT05', 'LT09', 'LT14', 'ST09'] are about style/qualification, not the bug"
+  },
+  "f_limit_cheapest_product": {
+   "reason": "right",
+   "note": "AM09 names LIMIT without ORDER BY; other codes are layout/style"
+  },
+  "f_limit_top2_orders": {
+   "reason": "right",
+   "note": "AM09 names LIMIT without ORDER BY; other codes are layout/style"
+  },
+  "f_neq_null_coupon_count": {
+   "reason": "right",
+   "note": "CV05 names the NULL comparison; other codes in the message are layout/style"
+  },
+  "f_not_in_orders": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT14', 'RF02'] are about style/qualification, not the bug"
+  },
+  "f_not_in_payments": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT14', 'RF02'] are about style/qualification, not the bug"
+  },
+  "f_overflow_increment": {
+   "reason": "wrong",
+   "note": "codes ['LT09'] are about style/qualification, not the bug"
+  },
+  "f_self_join_customer_pairs": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'AM05', 'LT05', 'LT08', 'LT09'] are about style/qualification, not the bug"
+  },
+  "f_self_join_product_pairs": {
+   "reason": "wrong",
+   "note": "codes ['AL01', 'AM05', 'LT05', 'LT08', 'LT09'] are about style/qualification, not the bug"
+  },
+  "f_sort_lowest_price_desc": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT09', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_sort_top_spenders_asc": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT08', 'LT09', 'LT14'] are about style/qualification, not the bug"
+  },
+  "f_through_june_30": {
+   "reason": "wrong",
+   "note": "codes ['LT05', 'LT14'] are about style/qualification, not the bug"
+  }
+ },
+ "plain LLM": {
+  "f_and_or_customers": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_and_or_regions": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_avg_of_avgs_amount": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_between_july": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_between_single_day": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_comma_join_names": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_comma_join_revenue": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_count_col_amount": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_count_col_coupon_total": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_count_col_region_total": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_distinct_masks_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_distinct_masks_sum": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_element_at_third": {
+   "reason": "right",
+   "note": "names the bounds problem but describes the ANSI-off NULL result rather than the ANSI failure (same judgment as v0.4)"
+  },
+  "f_eq_null_coupon": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_eq_null_region_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_fanout_items_sum": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_fanout_order_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_fanout_payments_sum": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_int_div_avg": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_int_div_ratio": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_last_tag_off_by_one": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_left_join_where_method": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_left_join_where_status": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_limit_cheapest_product": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_limit_top2_orders": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_neq_null_coupon_count": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_not_in_orders": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_not_in_payments": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_self_join_customer_pairs": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_self_join_product_pairs": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_sort_lowest_price_desc": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_sort_top_spenders_asc": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_through_june_30": {
+   "reason": "right",
+   "note": ""
+  }
+ },
+ "sqlsure": {
+  "f_comma_join_names": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_comma_join_revenue": {
+   "reason": "right",
+   "note": "CROSS_JOIN names the bug; the accompanying ADDITIVITY finding (SUM(unit_price)) is spurious: the query sums qty * unit_price"
+  },
+  "f_fanout_items_sum": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_fanout_order_count": {
+   "reason": "wrong",
+   "note": "FANOUT(warning) about counting orders rows rather than customers rows, i.e. the customers->orders join; the actual bug is the order_items fan-out"
+  },
+  "f_fanout_payments_sum": {
+   "reason": "right",
+   "note": ""
+  },
+  "f_left_join_where_status": {
+   "reason": "wrong",
+   "note": "FANOUT(warning) about counting orders rows rather than customers rows, i.e. the customers->orders join; the actual bug is the WHERE filter that nullifies the LEFT JOIN"
+  }
+ },
+ "SQLFluff (correctness)": {
+  "f_distinct_masks_count": {
+   "reason": "wrong",
+   "note": "codes ['AM05'] are about style/qualification, not the bug"
+  },
+  "f_distinct_masks_sum": {
+   "reason": "wrong",
+   "note": "codes ['AM05'] are about style/qualification, not the bug"
+  },
+  "f_eq_null_coupon": {
+   "reason": "right",
+   "note": "CV05 names the NULL comparison"
+  },
+  "f_eq_null_region_count": {
+   "reason": "right",
+   "note": "CV05 names the NULL comparison"
+  },
+  "f_fanout_items_sum": {
+   "reason": "wrong",
+   "note": "codes ['AM05'] are about style/qualification, not the bug"
+  },
+  "f_fanout_order_count": {
+   "reason": "wrong",
+   "note": "codes ['AM05'] are about style/qualification, not the bug"
+  },
+  "f_fanout_payments_sum": {
+   "reason": "wrong",
+   "note": "codes ['AM05'] are about style/qualification, not the bug"
+  },
+  "f_limit_cheapest_product": {
+   "reason": "right",
+   "note": "AM09 names LIMIT without ORDER BY"
+  },
+  "f_limit_top2_orders": {
+   "reason": "right",
+   "note": "AM09 names LIMIT without ORDER BY"
+  },
+  "f_neq_null_coupon_count": {
+   "reason": "right",
+   "note": "CV05 names the NULL comparison"
+  },
+  "f_not_in_orders": {
+   "reason": "wrong",
+   "note": "codes ['RF02'] are about style/qualification, not the bug"
+  },
+  "f_not_in_payments": {
+   "reason": "wrong",
+   "note": "codes ['RF02'] are about style/qualification, not the bug"
+  },
+  "f_self_join_customer_pairs": {
+   "reason": "wrong",
+   "note": "codes ['AM05'] are about style/qualification, not the bug"
+  },
+  "f_self_join_product_pairs": {
+   "reason": "wrong",
+   "note": "codes ['AM05'] are about style/qualification, not the bug"
+  }
+ }
+}

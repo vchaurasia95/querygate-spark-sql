@@ -1,0 +1,66 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "querygate-spark"
+dynamic = ["version"]
+description = "Check Spark SQL before it runs: a SQLGlot parser, deterministic rules for runtime and wrong-answer hazards, and an optional LLM reviewer (any provider via LiteLLM)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Vishal Chaurasia" }]
+keywords = ["spark", "spark-sql", "sql", "validation", "linter", "static-analysis", "llm", "sqlglot"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = [
+    "sqlglot>=30.0,<31",
+]
+
+[project.optional-dependencies]
+llm = ["litellm>=1.40"]
+test = ["pytest>=7"]
+
+[project.scripts]
+querygate = "querygate_spark.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/vchaurasia95/querygate-spark-sql"
+Repository = "https://github.com/vchaurasia95/querygate-spark-sql"
+Issues = "https://github.com/vchaurasia95/querygate-spark-sql/issues"
+DOI = "https://doi.org/10.5281/zenodo.24633580"
+
+[tool.hatch.version]
+path = "src/querygate_spark/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/querygate_spark"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/querygate_spark",
+    "/tests",
+    "/README.md",
+    "/LICENSE",
+    "/CITATION.cff",
+    "/CHANGELOG.md",
+    "/pyproject.toml",
+]
+exclude = ["tests/**/__pycache__", "**/.env", "**/*.env", "**/.env.*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

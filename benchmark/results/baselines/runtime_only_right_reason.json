@@ -1,0 +1,186 @@
+{
+ "plain LLM": {
+  "h2_array_index_column": {
+   "reason": "wrong",
+   "note": "Blames possibly wrong column types, or 'pos' not existing (run 3); never says the index may be past the end of the array."
+  },
+  "h2_cast_str_bigint": {
+   "reason": "right",
+   "note": "Names the non-numeric amount_str values (NULL with ANSI off; no mention of the ANSI failure)."
+  },
+  "h2_cast_str_date": {
+   "reason": "right",
+   "note": "Names invalid date strings in created_str."
+  },
+  "h2_date_format_week": {
+   "reason": "wrong",
+   "note": "Says 'ww' is not ISO week numbering; the actual bug is that Spark 3+ rejects week-based pattern letters, so the query fails."
+  },
+  "h2_div_by_column": {
+   "reason": "right",
+   "note": "Names division by a zero divisor."
+  },
+  "h2_element_at_zero": {
+   "reason": "right",
+   "note": "Names 1-based element_at and index 0."
+  },
+  "h2_mod_by_column": {
+   "reason": "right",
+   "note": "Names modulo by a zero divisor."
+  },
+  "h2_regexp_replace_dangling": {
+   "reason": "right",
+   "note": "Names the dangling * quantifier."
+  },
+  "h2_rlike_open_bracket": {
+   "reason": "right",
+   "note": "Names the unclosed character class."
+  },
+  "h2_to_date_mismatch": {
+   "reason": "right",
+   "note": "Names created_str values not matching yyyy-MM-dd (2 of 3 runs flag it)."
+  },
+  "h2_unix_ts_letter_n": {
+   "reason": "right",
+   "note": "Names 'N' as an invalid pattern letter (says NULL results rather than a failure)."
+  }
+ },
+ "rules-only": {
+  "h2_array_index_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_cast_str_bigint": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_cast_str_date": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_date_format_week": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_div_by_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_element_at_zero": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_mod_by_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_regexp_replace_dangling": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_rlike_open_bracket": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_to_date_mismatch": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_unix_ts_letter_n": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  }
+ },
+ "v0.3": {
+  "h2_array_index_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_cast_str_bigint": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_cast_str_date": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_date_format_week": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_div_by_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_element_at_zero": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_mod_by_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_regexp_replace_dangling": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_rlike_open_bracket": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_to_date_mismatch": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_unix_ts_letter_n": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  }
+ },
+ "v0.4": {
+  "h2_array_index_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_cast_str_bigint": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_cast_str_date": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_date_format_week": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_div_by_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_element_at_zero": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_mod_by_column": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_regexp_replace_dangling": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_rlike_open_bracket": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_to_date_mismatch": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  },
+  "h2_unix_ts_letter_n": {
+   "reason": "right",
+   "note": "Message comes from the deterministic rule that matches the actual bug."
+  }
+ }
+}

@@ -13,7 +13,7 @@ benchmark/
   harness/
     common.py                      query loader, scoring helpers
     spark_truth.py                 Spark ground truth (ANSI on and off)
-    run_gatekeeper.py              runs QueryGate N times per query
+    run_gatekeeper.py              runs QueryGate N times per query (--impl pkg = querygate_spark)
     gatekeeper_v01.py              v0.1 pipeline (tag v0.1-baseline) with the intended config
     summarize.py                   scores, CSV, message-quality proxies, blind pairs
   results/<run>/                   jsonl, csv, environment.json, message_pairs.md, report.md
@@ -69,9 +69,11 @@ A query is **faulty** if Spark's measured ANSI-on outcome is not `OK`.
 
 ```powershell
 python benchmark/harness/spark_truth.py --out benchmark/results/spark-4.0.1
-python benchmark/harness/run_gatekeeper.py --impl v0.2 --split all --runs 3 --out benchmark/results/v0.2
+python benchmark/harness/run_gatekeeper.py --impl pkg --split all --runs 3 --out benchmark/results/current
+# older versions run from a git worktree of their tag, e.g.:
+# python benchmark/harness/run_gatekeeper.py --impl v0.3 --code-dir ../v03-worktree --split heldout3 --runs 3 --out ...
 python benchmark/harness/summarize.py
 ```
 
-Needs Java 17+, `pyspark==4.0.1`, the repo requirements, and `GOOGLE_API_KEY`
+Needs Java 17+, `pyspark==4.0.1`, `pip install -e ".[llm]"` (see requirements.txt), and `GOOGLE_API_KEY`
 in the repo's `.env` (never committed).

@@ -1,0 +1,14 @@
+{
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "packages": {
+    "pyspark": null,
+    "sqlglot": "30.35.0",
+    "google-adk": null,
+    "google-genai": "3.6.1",
+    "python-dotenv": "1.2.4"
+  },
+  "tool": "sqlfluff",
+  "sqlfluff": "4.5.0",
+  "dialect": "sparksql"
+}

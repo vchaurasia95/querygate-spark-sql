@@ -19,6 +19,8 @@ def load_queries(split="all"):
     """Return a list of dicts (header fields + 'sql' + 'path'), sorted by split then id."""
     out = []
     for path in glob.glob(os.path.join(QUERIES, "**", "*.sql"), recursive=True):
+        if os.sep + "wrong_answer" + os.sep in path:
+            continue  # wrong-answer splits have their own loader (wrong_answer_truth.py)
         meta, body = {}, []
         with open(path, encoding="utf-8") as f:
             for line in f:

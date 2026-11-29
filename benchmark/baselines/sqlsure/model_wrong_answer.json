@@ -1,0 +1,22 @@
+{
+  "tables": {
+    "customers": {"grain": ["customer_id"]},
+    "orders": {"grain": ["order_id"], "measures": {"amount": "additive"}},
+    "products": {"grain": ["product_id"], "measures": {"list_price": "non_additive"}},
+    "order_items": {"grain": ["item_id"], "measures": {"qty": "additive", "unit_price": "non_additive"}},
+    "payments": {"grain": ["payment_id"], "measures": {"paid": "additive"}},
+    "events": {"grain": ["event_id"]}
+  },
+  "joins": [
+    {"left": "orders", "right": "customers", "cardinality": "many_to_one",
+     "keys": [["customer_id", "customer_id"]]},
+    {"left": "order_items", "right": "orders", "cardinality": "many_to_one",
+     "keys": [["order_id", "order_id"]]},
+    {"left": "order_items", "right": "products", "cardinality": "many_to_one",
+     "keys": [["product_id", "product_id"]]},
+    {"left": "payments", "right": "orders", "cardinality": "many_to_one",
+     "keys": [["order_id", "order_id"]]},
+    {"left": "events", "right": "customers", "cardinality": "many_to_one",
+     "keys": [["customer_id", "customer_id"]]}
+  ]
+}

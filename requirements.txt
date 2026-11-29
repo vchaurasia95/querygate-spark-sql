@@ -1,4 +1,6 @@
-google-adk
-google-generativeai
+# The library: pip install "querygate-spark[llm]"  (or "querygate-spark" for rules-only)
+# Development, benchmark harness and the ADK example:
+-e .[llm,test]
+pyspark==4.0.1
 python-dotenv
-sqlglot
+google-adk   # only for examples/adk_agent
