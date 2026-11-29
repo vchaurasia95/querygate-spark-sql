@@ -1,0 +1,16 @@
+{
+  "tables": {
+    "users": {"grain": ["id"]},
+    "orders": {"grain": ["order_id"], "measures": {"amount": "additive"}},
+    "customers": {"grain": ["customer_id"]},
+    "prod": {"grain": ["id"], "measures": {"price": "non_additive"}},
+    "events": {"grain": ["event_id"]},
+    "payments": {"grain": ["pay_id"], "measures": {"total": "additive", "qty": "additive"}}
+  },
+  "joins": [
+    {"left": "orders", "right": "customers", "cardinality": "many_to_one",
+     "keys": [["customer_id", "customer_id"]]},
+    {"left": "events", "right": "users", "cardinality": "many_to_one",
+     "keys": [["user_id", "id"]]}
+  ]
+}

@@ -1,0 +1,5 @@
+You are reviewing a Spark SQL query before it runs. Decide if it will fail, will run but likely return a wrong or misleading result, or is fine.
+Return only JSON: {"verdict": "invalid" | "warning" | "valid", "reason": "<one or two sentences>"}
+Use "invalid" if it will fail, "warning" if it will run but likely return a wrong or misleading result, "valid" if it is fine.
+
+Query:
