@@ -79,3 +79,15 @@ SQLFluff (all rules), sqlsure, plain LLM, rules-only, v0.3 and v0.4. Plus:
   miss)
 - a per-category breakdown on heldout3 for sqlsure, plain LLM and v0.4
 - every query where a baseline beats v0.4
+
+## Addendum (written after running; the pre-registered text above is unchanged)
+
+1. **sqlsure FANOUT at warning severity.** sqlsure 0.1.1 also emits FANOUT at
+   `warning` severity (for COUNT after a one-to-many join), which the list above did
+   not name. It was mapped to **warning** under the general "map by severity" rule.
+   "Can't verify" remained exactly UNDECLARED_JOIN and CROSS_JOIN at warning.
+2. **Plain-LLM API version.** The first plain-LLM run failed on every request with HTTP
+   400 ("JSON mode is not enabled for api version v1"), because google-genai 3.x
+   defaults to API v1. No model output was produced. The client was pinned to API
+   `v1beta` (as ADK uses) and all 3 runs were redone. The prompt, model and settings
+   were not changed.

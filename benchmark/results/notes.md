@@ -100,3 +100,33 @@ an independent measure. heldout3 was never run before the rules and prompt were 
 - Ground truth excludes the optimizer rule ConvertToLocalRelation for the EXPLAIN check (see the wrong_answer README).
 - Integer division is only possible with DIV in Spark ("/" returns a fractional result). The two integer-division queries
   use DIV.
+
+## Baselines notes
+
+- Pre-registration: `baselines/SCORING.md`, the sqlsure rulebooks and the plain-LLM prompt were committed (9a5e9f4)
+  before any baseline run. Two clarifications made after running are recorded in the SCORING.md addendum: sqlsure
+  FANOUT at warning severity was mapped to warning, and the plain-LLM client was pinned to API v1beta after a first run
+  in which every request was rejected.
+- Versions: SQLFluff 4.5.0 (`sparksql`), sqlsure 0.1.1 (sqlglot 30.35.0, `spark` dialect), gemini-2.5-flash through
+  google-genai 3.6.1.
+- **The plain LLM matches v0.4 on heldout3.** With a short generic prompt (no rules, no examples, no hazard list) it
+  gets 33/36 right-reason hits (v0.4: 33) and 19/20 on the key set (v0.4: 19), with 0 false alarms and 2 noise warnings
+  (v0.4: 0 and 3). It catches f_sort_top_spenders_asc, which v0.4 misses, and misses f_avg_of_avgs_qty, which v0.4
+  catches. On this set, v0.4's hazard prompt adds no measurable detection over the same model with a plain prompt. It
+  is more stable (1 flip vs 5 over 3 runs).
+- On the earlier splits the plain LLM is noisier than v0.4. Across dev, heldout and heldout2 it has 5 false alarms and
+  7 noise warnings (v0.4: 0 and 2), 6 misses (v0.4: 3) and 12 flips. v0.4 there is a single run.
+- **sqlsure** catches only fan-out and cartesian joins that its declared rules cover (4/36 right reason on heldout3,
+  2/20 on the key set). Two FANOUT warnings point at the customers->orders join rather than the actual bug. It reports
+  "can't verify" for 4 heldout3 queries. It cannot analyse the 9 grammar-error queries (sqlglot parse failures,
+  counted valid as pre-registered). It is designed for declared semantic rules (grain, additivity), not general
+  wrong-answer review, so most heldout3 categories are outside its scope.
+- **SQLFluff**: the correctness rules give 5/36 right-reason hits on heldout3 (CV05 for = NULL, AM09 for LIMIT without
+  ORDER BY), with 9 wrong-reason flags (AM05, RF02). The all-rules variant flags 32/36 faulty queries but 24/24
+  controls as well, almost all with layout and style codes. SQLFluff's sparksql parser reports a parse error on 9
+  queries, all of which are real grammar errors.
+- Spark EXPLAIN flags dev's `add_column_singular` as invalid only because the harness uses temp views (ALTER TABLE
+  needs a table). This is a harness artifact, already noted for the earlier splits.
+- Where a baseline beats v0.4: the two schema-dependent join errors on heldout2 (Spark EXPLAIN, SQLFluff RF rules and
+  the plain LLM catch them); v0.4's noise warnings on 5 controls, which come from the v0.3-era runtime-risk rules; and
+  f_sort_top_spenders_asc (plain LLM).
