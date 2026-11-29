@@ -28,6 +28,7 @@ class Result:
     raw: Optional[str] = None             # raw LLM response text, if any
     notice: Optional[str] = None          # e.g. "running rules-only: no API key found"
     error: Optional[str] = None
+    trace: list = field(default_factory=list)   # per-stage records (always filled; no secret values)
 
     @property
     def is_valid(self) -> bool:

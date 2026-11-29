@@ -4,6 +4,7 @@
     querygate check -                # read SQL from stdin
     querygate check --mode rules --json query.sql
     querygate check --env-file ~/.querygate.env query.sql
+    querygate check -v query.sql     # trace of every stage on stderr; -vv adds the raw LLM response
 
 Exit code (worst over all inputs): 0 valid, 1 warning, 2 invalid, 3 error.
 """
@@ -13,9 +14,16 @@ import argparse
 import json
 import sys
 
-from . import __version__
+from . import __version__, redact
 from .core import validate
 from .result import EXIT_CODES
+
+RAW_LIMIT = 2000
+TEXT_LIMIT = 500
+
+
+def _cap(text: str, n: int = TEXT_LIMIT) -> str:
+    return text if len(text) <= n else text[:n] + f"... [{len(text)} chars]"
 
 _ICON = {"valid": "OK", "warning": "WARNING", "invalid": "INVALID", "error": "ERROR"}
 
@@ -39,6 +47,8 @@ def main(argv=None) -> int:
     c.add_argument("--timeout", type=float, help="LLM timeout in seconds (env QUERYGATE_TIMEOUT)")
     c.add_argument("--env-file", help="load this .env file (env QUERYGATE_ENV_FILE; default ./.env if present)")
     c.add_argument("--json", action="store_true", help="machine-readable output")
+    c.add_argument("-v", "--verbose", action="count", default=0,
+                   help="trace every stage on stderr (-vv also prints the raw LLM response)")
     a = p.parse_args(argv)
 
     from .dotenv import load_dotenv_once
@@ -65,8 +75,13 @@ def main(argv=None) -> int:
             print(f"querygate: {e}", file=sys.stderr)
             return EXIT_CODES["error"]
         worst = max(worst, res.exit_code) if res.verdict != "error" else EXIT_CODES["error"]
+        secrets = redact.collect()
+        if a.verbose:
+            name = "<stdin>" if path == "-" else path
+            for line in format_trace(name, res.trace, a.verbose):
+                print(redact.scrub(line, secrets), file=sys.stderr)
         if a.json:
-            out.append({"file": path, **res.to_dict()})
+            out.append(redact.scrub({"file": path, **res.to_dict()}, secrets))
             continue
         name = "<stdin>" if path == "-" else path
         print(f"{name}: {_ICON[res.verdict]}  (stage: {res.stage or '-'}, mode: {res.mode}"
@@ -80,6 +95,78 @@ def main(argv=None) -> int:
     if a.json:
         print(json.dumps(out if len(out) != 1 else out[0], indent=2, default=str))
     return worst
+
+
+def format_trace(name: str, trace: list, level: int = 1) -> list:
+    """Human-readable lines for a Result.trace (no secret values are ever in it)."""
+    out = [f"[querygate] {name}"]
+    for r in trace:
+        st = r.get("stage")
+        if st == "config":
+            status = r.get("env_file_status")
+            env = {"loaded": f"{r.get('env_file')} (keys: {', '.join(r.get('env_keys_loaded') or []) or 'none new'})",
+                   "disabled": "disabled (QUERYGATE_DOTENV)", "none": "none",
+                   "not attempted": "not loaded"}.get(status, str(status))
+            key = (f"found via {r['api_key_source']}" if r.get("api_key_found") else "not found")
+            out += [f"  config: .env: {env}",
+                    f"          mode: {r['mode_requested']} -> {r['mode_used']} ({r['mode_reason']})",
+                    f"          model: {r['model']}; API key: {key}"
+                    + (f"; api_base: {r['api_base']}" if r.get("api_base") else "")
+                    + f"; timeout: {r.get('timeout_s')}s"]
+        elif st == "input":
+            out.append(f"  input: {r['chars_before']} -> {r['chars_after']} chars"
+                       + (" (whitespace / trailing ';' removed)" if r.get("normalized") else " (unchanged)"))
+        elif st == "parser":
+            msg = f": {r['message']}" if r.get("message") else ""
+            out.append(f"  parser: {r['result']}{msg} ({r['ms']:.2f} ms)")
+        elif st == "rules":
+            if r.get("skipped"):
+                out.append(f"  rules: skipped ({r['skipped']})")
+                continue
+            fs = r.get("findings") or []
+            out.append(f"  rules: {len(fs)} finding(s) ({r['ms']:.2f} ms)" if fs else
+                       f"  rules: no findings ({r['ms']:.2f} ms)")
+            for f in fs:
+                out.append(f"    - [{f['severity']}] {f['rule']}: {f['message']}")
+            if r.get("short_circuit"):
+                out.append("    short-circuit: a certain finding decides the verdict; LLM not called")
+        elif st == "llm":
+            if r.get("skipped"):
+                out.append(f"  llm: skipped ({r['skipped']})")
+                continue
+            line = f"  llm: called {r['prompt']} on {r['model']}"
+            if "ms" in r:
+                line += f" ({r['ms']:.0f} ms)"
+            out.append(line)
+            if r.get("error"):
+                out.append(f"    error: {r['error']}")
+                continue
+            u = r.get("usage")
+            if u:
+                out.append(f"    tokens: prompt {u.get('prompt_tokens')}, completion {u.get('completion_tokens')},"
+                           f" total {u.get('total_tokens')}")
+            jp = r.get("json_parse")
+            out.append(f"    response_format: {r.get('response_format')}; JSON: "
+                       + {"json": "parsed directly", "fenced": "extracted from a ```json block (fallback)",
+                          "embedded": "extracted from surrounding text (fallback)",
+                          "failed": "could not be parsed"}.get(jp, str(jp)))
+            out.append(f"    verdict: {r.get('verdict')}")
+            if r.get("summary"):
+                out.append(f"    summary: {_cap(r['summary'])}")
+            if r.get("warning"):
+                out.append(f"    warning: {_cap(r['warning'])}")
+            if level >= 2 and r.get("raw") is not None:
+                raw = r["raw"]
+                cut = f"\n    ... [truncated, {len(raw)} chars total]" if len(raw) > RAW_LIMIT else ""
+                out.append("    raw response:\n      " + raw[:RAW_LIMIT].replace("\n", "\n      ") + cut)
+        elif st == "merge":
+            out.append(f"  merge: kept {', '.join(r.get('kept') or []) or 'nothing'}"
+                       + (f"; dropped {', '.join(r['dropped'])}" if r.get("dropped") else ""))
+        elif st == "final":
+            out.append(f"  final: {r['verdict']} (exit code {r['exit_code']}; decided by {r.get('decided_by') or '-'})"
+                       + (f"; note: {r['notice']}" if r.get("notice") else "")
+                       + (f"; error: {r['error']}" if r.get("error") else ""))
+    return out
 
 
 if __name__ == "__main__":

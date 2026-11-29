@@ -35,6 +35,7 @@ cat query.sql | querygate check -         # stdin
 querygate check --mode rules query.sql    # offline, deterministic
 querygate check --json query.sql          # machine-readable
 querygate check --model openai/gpt-4o-mini query.sql
+querygate check -v query.sql               # trace each stage on stderr (-vv: raw LLM response too)
 ```
 
 Exit codes (the worst over all inputs): `0` valid, `1` warning, `2` invalid, `3` error. That makes it usable as a
@@ -102,6 +103,36 @@ GEMINI_API_KEY=your-key-here
 
 LLM calls use temperature 0 and request JSON output where the provider supports it. Otherwise QueryGate extracts
 the JSON from the text reply. If an LLM call fails in `auto` mode, the rules-only result is returned with a notice.
+
+### Verbose output
+
+`querygate check -v` prints a trace of every stage to **stderr**, so `--json` output on stdout stays valid JSON.
+`-vv` also prints the raw LLM response (truncated to 2,000 characters). From Python, every `Result` carries the same
+information in `result.trace` (a list of per-stage records).
+
+```text
+$ querygate check -v --model gemini/gemini-2.5-flash orders.sql
+[querygate] orders.sql
+  config: .env: /work/project/.env (keys: GEMINI_API_KEY, QUERYGATE_MODEL)
+          mode: auto -> llm (LLM available)
+          model: gemini/gemini-2.5-flash; API key: found via GEMINI_API_KEY (from .env); timeout: 60.0s
+  input: 132 -> 131 chars (whitespace / trailing ';' removed)
+  parser: parsed (0.41 ms)
+  rules: no findings (0.62 ms)
+  llm: called model validator on gemini/gemini-2.5-flash (2310 ms)
+    tokens: prompt 9120, completion 96, total 9216
+    response_format: json_object; JSON: parsed directly
+    verdict: warning
+    summary: Query is syntactically valid Spark SQL.
+    warning: SUM(o.amount) after joining order_items counts each order once per item ...
+  merge: kept llm:warning
+  final: warning (exit code 1; decided by model_validator)
+```
+
+The trace never contains secret values. It shows **which variable** supplied the API key, never the key itself,
+and `api_base` is reduced to scheme and host. As a safeguard, any known secret value is scrubbed (`[REDACTED]`) from
+the verbose output, the raw response and the JSON output. Known secrets are the key in use, plus values of
+environment or `.env` variables whose names contain KEY, TOKEN, SECRET, PASSWORD, CREDENTIAL or AUTH.
 
 ### Providers
 

@@ -24,6 +24,8 @@ log = logging.getLogger("querygate_spark.dotenv")
 _KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
 _ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}
 _loaded = False
+# status of the last load attempt, for verbose output (key NAMES only, never values)
+last_load = {"status": "not attempted", "path": None, "keys": []}
 
 
 def parse(text: str) -> dict:
@@ -98,11 +100,14 @@ def load_dotenv_once(path: Optional[str] = None, env=None, force: bool = False) 
         return []
     _loaded = True
     if _disabled(env):
+        last_load.update(status="disabled", path=None, keys=[])
         return []
     explicit = path or env.get("QUERYGATE_ENV_FILE") or None
     target = explicit or os.path.join(os.getcwd(), ".env")
     if not os.path.isfile(target):
+        last_load.update(status="none", path=None, keys=[])
         if explicit:
+            last_load.update(status="missing", path=explicit)
             raise FileNotFoundError(f".env file not found: {explicit}")
         return []
     with open(target, encoding="utf-8-sig") as f:
@@ -112,11 +117,24 @@ def load_dotenv_once(path: Optional[str] = None, env=None, force: bool = False) 
         if k not in env:
             env[k] = v
             set_keys.append(k)
+    last_load.update(status="loaded", path=os.path.abspath(target), keys=sorted(set_keys))
+    from .redact import is_secret_name
+    _secret_values.update(v for k, v in values.items() if v and is_secret_name(k))
     if set_keys:
         log.debug("loaded %s from %s", ", ".join(sorted(set_keys)), target)
     return set_keys
 
 
+# values of secret-looking variables read from a .env file, for redaction
+_secret_values: set = set()
+
+
+def loaded_secret_values() -> set:
+    return set(_secret_values)
+
+
 def _reset_for_tests():
     global _loaded
     _loaded = False
+    last_load.update(status="not attempted", path=None, keys=[])
+    _secret_values.clear()

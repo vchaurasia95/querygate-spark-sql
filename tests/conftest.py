@@ -29,6 +29,7 @@ class FakeLiteLLM(types.ModuleType):
         super().__init__("litellm")
         self.calls, self.queue = [], []
         self.keys_ok = True
+        self.usage = None  # e.g. {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
 
     def completion(self, **kwargs):
         self.calls.append(kwargs)
@@ -36,7 +37,8 @@ class FakeLiteLLM(types.ModuleType):
         if isinstance(item, Exception):
             raise item
         msg = types.SimpleNamespace(content=item)
-        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+        usage = types.SimpleNamespace(**self.usage) if self.usage else None
+        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)], usage=usage)
 
     def validate_environment(self, model=None):
         return {"keys_in_environment": self.keys_ok, "missing_keys": [] if self.keys_ok else ["FAKE_API_KEY"]}

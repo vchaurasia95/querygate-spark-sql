@@ -2,6 +2,23 @@
 
 All notable changes to `querygate-spark`.
 
+## 0.4.2 (2026-11-29)
+
+- **Verbose mode.** `querygate check -v` prints a per-stage trace to stderr:
+  - config: the .env file and loaded key names, the resolved mode and why, the model, which variable supplied the
+    API key, api_base (scheme and host only)
+  - input normalization
+  - parser result and timing
+  - each rule finding, and whether it short-circuited the LLM
+  - the LLM call: which prompt, model, verdict, summary or warning, token usage, JSON fallback used, errors
+  - merge and dedup decisions
+  - final verdict and exit code
+  `-vv` adds the raw LLM response (truncated to 2,000 chars). `--json` stdout stays clean.
+- `Result.trace`: the same per-stage records, always populated, from the Python API.
+- **Redaction safeguard.** Known secret values (the API key in use, and values of environment or .env variables
+  whose names contain KEY, TOKEN, SECRET, PASSWORD, CREDENTIAL or AUTH) are replaced with `[REDACTED]` in the trace,
+  the raw response, messages and the JSON output.
+
 ## 0.4.1 (2026-11-29)
 
 - **.env support** with no new dependency. QueryGate reads `./.env` from the current working directory (no

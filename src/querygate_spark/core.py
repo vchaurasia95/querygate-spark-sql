@@ -7,18 +7,23 @@ benchmarked ADK pipeline (v0.4), without ADK.
 - Otherwise in LLM mode the model validator decides; rule warnings and the
   model's own warning are merged (the model's is dropped if it repeats a rule
   finding). In rules mode, rule warnings alone decide warning vs valid.
+
+Every Result carries a `trace`: one record per stage (config, input, parser,
+rules, llm, merge, final) with timings and decisions, never secret values.
+`querygate check -v` prints it. Known secret values are scrubbed from the trace,
+the raw LLM response and the messages (see redact.py).
 """
 from __future__ import annotations
 
 import re
 import time
 
-from . import llm, rules
-from .config import Settings, llm_available, resolve
+from . import llm, redact, rules
+from .config import Settings, key_source, llm_available, resolve, safe_url
 from .parser import validate_sql_syntax
 from .prompts import (ERROR_INTERPRETER_DESCRIPTION, ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_PROMPT,
                       MODEL_VALIDATOR_DESCRIPTION, MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_PROMPT, identity, render)
-from .result import Message, Result
+from .result import EXIT_CODES, Message, Result
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -42,93 +47,155 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
     mode: "auto" (default; LLM if a model and key are available, else rules-only),
           "rules" (no network), or "llm" (require the LLM; errors if unavailable).
     Other settings fall back to QUERYGATE_* environment variables (see config.py).
+    The returned Result.trace lists what each stage did (see module docstring).
     """
     s: Settings = resolve(model, mode, api_key, api_base, timeout)
-    # Normalize the input the way the benchmark harness did: surrounding
-    # whitespace and trailing semicolons removed. LLM verdicts were observed to
-    # change with a single trailing newline, so every path sees the same text.
-    sql = (sql or "").strip().rstrip(";").strip()
-    lat, notice = {}, None
-    use_llm = s.mode == "llm"
-    if s.mode == "auto":
+    from .dotenv import last_load
+    trace, lat, notice = [], {}, None
+
+    # ---- config -------------------------------------------------------------
+    src = key_source(s, explicit_api_key=api_key)
+    use_llm, why = s.mode == "llm", ""
+    if s.mode in ("auto", "llm"):
         ok, why = llm_available(s)
         use_llm = ok
-        if not ok:
+        if s.mode == "auto" and not ok:
             notice = f"Running rules-only: {why}."
-    elif s.mode == "llm":
-        ok, why = llm_available(s)
-        if not ok:
-            return Result("error", stage=None, mode="llm", model=s.model, error=why)
-
-    t0 = time.perf_counter()
-    parsed = validate_sql_syntax(sql)
-    lat["parser"] = (time.perf_counter() - t0) * 1000
+    reason = {"rules": "mode=rules requested",
+              "llm": "mode=llm requested" + ("" if use_llm else f" but unavailable: {why}"),
+              "auto": "LLM available" if use_llm else f"no LLM: {why}"}[s.mode]
+    trace.append({"stage": "config", "env_file": last_load.get("path") or last_load.get("status"),
+                  "env_file_status": last_load.get("status"), "env_keys_loaded": list(last_load.get("keys") or []),
+                  "mode_requested": s.mode, "mode_used": "llm" if use_llm else "rules", "mode_reason": reason,
+                  "model": s.model, "api_key_found": bool(src), "api_key_source": src,
+                  "api_base": safe_url(s.api_base), "timeout_s": s.timeout})
+    secrets = redact.collect(s.api_key or api_key)
 
     def finish(res: Result) -> Result:
         res.latency_ms = {**lat, "total": (time.perf_counter() - t0) * 1000}
         res.notice = res.notice or notice
+        trace.append({"stage": "final", "verdict": res.verdict, "exit_code": EXIT_CODES[res.verdict],
+                      "decided_by": res.stage, "llm_called": res.llm_called, "notice": res.notice,
+                      "error": res.error})
+        res.trace = redact.scrub(trace, secrets)
+        res.raw = redact.scrub(res.raw, secrets)
+        res.error = redact.scrub(res.error, secrets)
+        res.notice = redact.scrub(res.notice, secrets)
+        for m in res.messages:
+            m.text = redact.scrub(m.text, secrets)
         return res
+
+    if s.mode == "llm" and not use_llm:
+        t0 = time.perf_counter()
+        return finish(Result("error", stage=None, mode="llm", model=s.model, error=why))
+
+    # ---- input normalization -------------------------------------------------
+    # Normalize the input the way the benchmark harness did: surrounding
+    # whitespace and trailing semicolons removed. LLM verdicts were observed to
+    # change with a single trailing newline, so every path sees the same text.
+    raw_sql = sql or ""
+    sql = raw_sql.strip().rstrip(";").strip()
+    trace.append({"stage": "input", "chars_before": len(raw_sql), "chars_after": len(sql),
+                  "normalized": raw_sql != sql})
+
+    t0 = time.perf_counter()
+    parsed = validate_sql_syntax(sql)
+    lat["parser"] = (time.perf_counter() - t0) * 1000
+    pstate = {True: "parsed", False: "parse error", None: "undecided (parser could not decide)"}[parsed["valid"]]
+    trace.append({"stage": "parser", "result": pstate, "message": _clean(parsed["message"]) if parsed["valid"] is not True
+                  else None, "ms": round(lat["parser"], 3)})
 
     # ---- parse error ------------------------------------------------------
     if parsed["valid"] is False:
         pmsg = _clean(parsed["message"])
+        trace.append({"stage": "rules", "skipped": "parse error (rules need a parsed query)"})
         if not use_llm:
+            trace.append({"stage": "llm", "skipped": "rules-only mode"})
             return finish(Result("invalid", [Message("parser", "invalid", pmsg)], stage="parser", mode="rules"))
-        t1 = time.perf_counter()
-        try:
-            raw = llm.complete(_system(ERROR_INTERPRETER_PROMPT, {"sql_to_validate": sql, "error": parsed["message"]},
-                                       ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_DESCRIPTION), sql, s)
-        except Exception as e:
-            lat["llm"] = (time.perf_counter() - t1) * 1000
-            return finish(_llm_failed(s, e, Result("invalid", [Message("parser", "invalid", pmsg)],
-                                                   stage="parser", mode="rules")))
-        lat["llm"] = (time.perf_counter() - t1) * 1000
-        obj = llm.extract_json(raw)
-        text = (obj or {}).get("summary") or pmsg
-        return finish(Result("invalid", [Message("llm" if obj else "parser", "invalid", _clean(text))],
-                             stage="error_interpreter", mode="llm", model=s.model, llm_called=True, raw=raw,
-                             notice=None if obj else "LLM response was not valid JSON; showing the parser message."))
+        return finish(_call_llm("error_interpreter", s, sql, {"sql_to_validate": sql, "error": parsed["message"]},
+                                [], [Message("parser", "invalid", pmsg)], trace, lat, secrets))
 
     # ---- deterministic rules ----------------------------------------------
     t1 = time.perf_counter()
     findings = rules.check(sql)
     lat["rules"] = (time.perf_counter() - t1) * 1000
     level, _ = rules.verdict(findings)
+    trace.append({"stage": "rules", "findings": [{"rule": f.rule, "severity": f.severity, "message": f.message}
+                                                 for f in findings], "ms": round(lat["rules"], 3),
+                  "short_circuit": level == "invalid"})
     if level == "invalid":
+        trace.append({"stage": "llm", "skipped": "a certain rule finding decided the verdict (short-circuit)"})
         msgs = [Message("rules", "invalid", f.message, f.rule) for f in findings if f.severity == "invalid"]
         return finish(Result("invalid", msgs, stage="rules", mode="llm" if use_llm else "rules",
                              model=s.model if use_llm else None))
     rule_warnings = [Message("rules", "warning", f.message, f.rule) for f in findings if f.severity == "warning"]
-    rules_only = Result("warning" if rule_warnings else "valid", rule_warnings, stage="rules", mode="rules")
     if not use_llm:
-        return finish(rules_only)
+        trace.append({"stage": "llm", "skipped": f"rules-only mode ({reason})"})
+        trace.append({"stage": "merge", "kept": [f"rules:{m.rule}" for m in rule_warnings], "dropped": []})
+        return finish(Result("warning" if rule_warnings else "valid", rule_warnings, stage="rules", mode="rules"))
+    return finish(_call_llm("model_validator", s, sql, {"sql_to_validate": sql}, findings, rule_warnings,
+                            trace, lat, secrets))
 
-    # ---- model validator --------------------------------------------------
+
+def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets) -> Result:
+    """Call the model validator or error interpreter and build the Result."""
+    if which == "error_interpreter":
+        prompt, name, desc = ERROR_INTERPRETER_PROMPT, ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_DESCRIPTION
+    else:
+        prompt, name, desc = MODEL_VALIDATOR_PROMPT, MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_DESCRIPTION
+    rec = {"stage": "llm", "prompt": which.replace("_", " "), "model": s.model}
+    trace.append(rec)
+    fallback_stage = "parser" if which == "error_interpreter" else "rules"
+    fallback_verdict = "invalid" if which == "error_interpreter" else ("warning" if base_msgs else "valid")
     t1 = time.perf_counter()
     try:
-        raw = llm.complete(_system(MODEL_VALIDATOR_PROMPT, {"sql_to_validate": sql},
-                                   MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_DESCRIPTION), sql, s)
+        out = llm.complete_ex(_system(prompt, state, name, desc), sql, s)
     except Exception as e:
         lat["llm"] = (time.perf_counter() - t1) * 1000
-        return finish(_llm_failed(s, e, rules_only))
+        rec.update(ms=round(lat["llm"], 1), error=f"{type(e).__name__}: {str(e)[:300]}")
+        return _llm_failed(s, e, Result(fallback_verdict, list(base_msgs), stage=fallback_stage, mode="rules"))
     lat["llm"] = (time.perf_counter() - t1) * 1000
-    obj = llm.extract_json(raw)
+    raw = out["text"]
+    obj, how = llm.extract_json_info(raw)
+    rec.update(ms=round(lat["llm"], 1), usage=out.get("usage"), response_format=out.get("response_format"),
+               json_parse=how or "failed", raw=raw)
+    base = dict(stage=which, mode="llm", model=s.model, llm_called=True, raw=raw)
+
+    if which == "error_interpreter":
+        text = (obj or {}).get("summary") or base_msgs[0].text
+        rec.update(verdict="invalid", summary=_clean(text))
+        trace.append({"stage": "merge", "kept": ["llm:summary" if obj else "parser:message"], "dropped": []})
+        return Result("invalid", [Message("llm" if obj else "parser", "invalid", _clean(text))], **base,
+                      notice=None if obj else "LLM response was not valid JSON; showing the parser message.")
+
     if obj is None or "isValidSQL" not in obj:
-        failed = _llm_failed(s, ValueError("LLM response was not valid JSON with isValidSQL"), rules_only)
+        rec.update(verdict="unparseable")
+        failed = _llm_failed(s, ValueError("LLM response was not valid JSON with isValidSQL"),
+                             Result(fallback_verdict, list(base_msgs), stage="rules", mode="rules"))
         failed.raw, failed.llm_called = raw, True
-        return finish(failed)
-    base = dict(stage="model_validator", mode="llm", model=s.model, llm_called=True, raw=raw)
+        return failed
     if not _truthy(obj["isValidSQL"]):
-        return finish(Result("invalid", [Message("llm", "invalid", _clean(obj.get("summary") or "Invalid query."))],
-                             **base))
-    msgs = list(rule_warnings)
-    if _truthy(obj.get("warning", False)):
+        summary = _clean(obj.get("summary") or "Invalid query.")
+        rec.update(verdict="invalid", summary=summary)
+        trace.append({"stage": "merge", "kept": ["llm:summary"],
+                      "dropped": [f"rules:{m.rule} (verdict is invalid)" for m in base_msgs]})
+        return Result("invalid", [Message("llm", "invalid", summary)], **base)
+    msgs, kept, dropped = list(base_msgs), [f"rules:{m.rule}" for m in base_msgs], []
+    llm_warn = _truthy(obj.get("warning", False))
+    rec.update(verdict="warning" if llm_warn else "valid",
+               warning=_clean(obj.get("warning_message") or "") if llm_warn else None,
+               summary=_clean(obj.get("summary") or ""))
+    if llm_warn:
         w = obj.get("warning_message") or obj.get("summary")
         tokens = [str(f.token).lower() for f in findings if f.severity == "warning"]
-        duplicate = any(t and len(t) > 2 and t in (w or "").lower() for t in tokens)
-        if w and not duplicate:
+        hit = next((t for t in tokens if t and len(t) > 2 and t in (w or "").lower()), None)
+        if w and not hit:
             msgs.append(Message("llm", "warning", _clean(w)))
-    return finish(Result("warning" if msgs else "valid", msgs, **base))
+            kept.append("llm:warning")
+        elif w:
+            dropped.append(f"llm:warning (repeats rule finding on '{hit}')")
+    trace.append({"stage": "merge", "kept": kept, "dropped": dropped})
+    return Result("warning" if msgs else "valid", msgs, **base)
 
 
 def _llm_failed(s: Settings, exc: Exception, fallback: Result) -> Result:

@@ -79,3 +79,44 @@ def llm_available(s: Settings, env=None) -> tuple[bool, str]:
         return False, f"no API key found for model {s.model!r} (set {missing}, or QUERYGATE_API_KEY)"
     except Exception as e:  # unknown provider string etc.
         return False, f"cannot use model {s.model!r}: {e}"
+
+
+_PROVIDER_KEYS = {"openai/": "OPENAI_API_KEY", "anthropic/": "ANTHROPIC_API_KEY", "azure/": "AZURE_API_KEY",
+                  "mistral/": "MISTRAL_API_KEY", "groq/": "GROQ_API_KEY", "cohere/": "COHERE_API_KEY",
+                  "deepseek/": "DEEPSEEK_API_KEY", "together_ai/": "TOGETHERAI_API_KEY",
+                  "openrouter/": "OPENROUTER_API_KEY"}
+
+
+def key_source(s: Settings, env=None, explicit_api_key: Optional[str] = None) -> Optional[str]:
+    """NAME of where the API key comes from (never the value), or None if no key.
+    Adds ' (from .env)' when the variable was loaded from a .env file."""
+    env = os.environ if env is None else env
+    from .dotenv import last_load
+
+    def tag(name):
+        return f"{name} (from .env)" if name in (last_load.get("keys") or []) else name
+    if explicit_api_key:
+        return "api_key argument"
+    if s.api_key:
+        return tag("QUERYGATE_API_KEY")
+    if s.model.startswith(("gemini/", "gemini-")):
+        for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+            if env.get(name):
+                return tag(name)
+        return None
+    for prefix, name in _PROVIDER_KEYS.items():
+        if s.model.startswith(prefix) and env.get(name):
+            return tag(name)
+    return None
+
+
+def safe_url(url: Optional[str]) -> Optional[str]:
+    """scheme://host[:port] only (drops credentials, path and query)."""
+    if not url:
+        return None
+    from urllib.parse import urlsplit
+    u = urlsplit(url)
+    host = u.hostname or ""
+    if u.port:
+        host += f":{u.port}"
+    return f"{u.scheme}://{host}" if u.scheme else host or None

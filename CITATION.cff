@@ -7,7 +7,7 @@ authors:
     given-names: Vishal
 repository-code: "https://github.com/vchaurasia95/querygate-spark-sql"
 license: Apache-2.0
-version: 0.4.1
+version: 0.4.2
 date-released: 2026-11-29
 keywords: [Spark SQL, query validation, static analysis, LLM, benchmark]
 doi: 10.5281/zenodo.24633580
