@@ -1,115 +1,124 @@
-# Spark SQL Syntax Validator (LLM-Powered)
+# QueryGate for Spark SQL
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24633580.svg)](https://doi.org/10.5281/zenodo.24633580)
 
-This project is a strict, schema-agnostic **Spark SQL grammar validator** powered by a Large Language Model (LLM). It validates Spark SQL queries for **syntactic correctness only** — without making any assumptions about schema, table names, column names, or data types.
+Check Spark SQL **before it runs**. QueryGate combines three layers:
 
----
+1. **Parser**: SQLGlot (Spark dialect) catches grammar errors.
+2. **Deterministic rules**: no schema, no network, about 1 ms. They catch errors that only show up at runtime
+   (invalid regex and datetime patterns, literal value errors, `element_at(..., 0)`), window functions in
+   WHERE, missing GROUP BY, and text-certain wrong-answer hazards (`= NULL`, comma joins without a predicate,
+   LIMIT without ORDER BY, a LEFT JOIN undone by a WHERE filter, NOT IN over a nullable subquery). They warn
+   about runtime risks (casts and divisions that may fail under ANSI or silently return NULL).
+3. **Optional LLM reviewer**, through [LiteLLM](https://docs.litellm.ai/) (any provider): explains errors in
+   plain language and flags likely wrong-answer bugs. A certain rule finding skips the LLM call.
 
-## 📁 Project Structure
+Each query gets a verdict: **valid**, **warning** (it runs, but may fail or return a misleading result) or
+**invalid**. Each verdict comes with short messages that say which part of the query is affected and why.
 
-```
-.
-├── agent.py                          # Entry point for running the validation agent
-├── requirements/
-│   ├── error_interpreter.py         # PROMPT for Error Interpreter Agent
-│   └── model_validator.py           # PROMPT for Model Validator Agent
-├── tools/
-│   └── syntax_validator.py          # Python library to parse SQL query using SQLGlot
-├── custom_agent/                    # Directory for coordinator agent logic
-├── .env                             # Environment configuration (e.g., API keys)
-├── .gitignore
-├── LICENSE
-├── README.md
-├── requirements.txt                 # Python dependencies
-```
+## Install
 
----
-
-## 🚀 How It Works
-
-1. SQL query is loaded into `session.state.sql_to_validate`
-2. `syntax_validator.py` checks for Spark SQL grammar violations based on a strict LLM prompt
-3. The LLM returns a JSON object indicating if the query is syntactically valid or not
-4. If invalid, the summary field explains **only syntactic errors**
-
----
-
-## ✅ What It Detects
-
-- Clause misordering (e.g., SELECT after FROM)
-- Use of `SELECT` aliases in `WHERE` clause
-- Window functions used in `WHERE` (invalid)
-- Unqualified or ambiguous column references in JOIN/WHERE
-- Aggregate functions used without proper `GROUP BY`
-- Reserved keyword misuse
-- Dangling commas, incorrect parentheses, malformed expressions
-- JOINs without `ON` or `USING`
-- Invalid subqueries or nested SELECTs
-
----
-
-## 🧪 Example
-
-### Query:
-```sql
-SELECT t1.id, t2.name
-FROM users t1
-JOIN orders t2
-ON id = t1.id
+```bash
+pip install querygate-spark          # parser + rules only (no network, no API key)
+pip install "querygate-spark[llm]"   # adds the LLM reviewer (LiteLLM)
 ```
 
-### Output:
-```json
-{
-  "isValidSQL": false,
-  "summary": "Ambiguous column reference: 'id' in ON clause could refer to multiple tables. Qualify it with a table alias."
-}
+Python 3.10+.
+
+## Quickstart
+
+### Command line
+
+```bash
+querygate check query.sql                 # one or more files
+cat query.sql | querygate check -         # stdin
+querygate check --mode rules query.sql    # offline, deterministic
+querygate check --json query.sql          # machine-readable
+querygate check --model openai/gpt-4o-mini query.sql
 ```
 
----
+Exit codes (the worst over all inputs): `0` valid, `1` warning, `2` invalid, `3` error. That makes it usable as a
+CI or pre-commit gate.
 
-## 🐍 Programmatic use
+```text
+$ querygate check --mode rules q.sql
+q.sql: INVALID  (stage: rules, mode: rules)
+  - [rules] The SELECT list mixes aggregate functions with name, which is not aggregated, and the query has no
+    GROUP BY. Spark needs every non-aggregated column to appear in GROUP BY.
+```
+
+### Python
 
 ```python
-# from the repo root (the folder name may contain hyphens, so load by path)
-import validate
-result = validate.validate("SELECT name FROM users WHERE")
-# {'isValidSQL': False, 'summary': '...', 'stage': 'error_interpreter',
-#  'latency_ms': {'parser': ..., 'llm': ..., 'total': ...}, 'raw_response': '...', ...}
+from querygate_spark import validate
+
+r = validate("SELECT total / divisor AS ratio FROM payments")
+r.verdict       # "warning"
+r.messages      # [Message(source="rules", severity="warning", text="'/ divisor' fails under ANSI ...")]
+r.stage         # "rules", "parser", "model_validator" or "error_interpreter"
+r.latency_ms    # {"parser": ..., "rules": ..., "llm": ..., "total": ...}
+r.to_dict()
+
+validate(sql, mode="rules")                          # never calls an LLM
+validate(sql, model="anthropic/claude-sonnet-4-5")   # any LiteLLM model string
 ```
 
-Or from the command line: `python validate.py "SELECT ..."`. `agent.py` still exposes
-`root_agent` for the ADK runner.
+## Configuration
 
-## 🧪 Tests and benchmark
+Keyword arguments to `validate()` and CLI flags override environment variables.
 
-- Unit tests (no API calls): `python -m pytest -c tests/pytest.ini tests`
-- Benchmark against Spark 4.0.1 ground truth: see [`benchmark/README.md`](benchmark/README.md)
-  and the latest report in [`benchmark/results/report.md`](benchmark/results/report.md).
+| Environment variable | CLI flag | Meaning |
+|---|---|---|
+| `QUERYGATE_MODEL` | `--model` | LiteLLM model string. Default `gemini/gemini-2.5-flash` |
+| `QUERYGATE_MODE` | `--mode` | `auto` (default): use the LLM if a model and key are available, otherwise rules-only with a notice. `rules`: never call an LLM. `llm`: require the LLM (error if unavailable) |
+| `QUERYGATE_API_KEY` | | API key passed to LiteLLM (overrides provider variables) |
+| `QUERYGATE_API_BASE` | `--api-base` | Base URL for self-hosted or Ollama endpoints |
+| `QUERYGATE_TIMEOUT` | `--timeout` | LLM request timeout in seconds (default 60) |
+| `GEMINI_API_KEY` / `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, ... | | Provider keys, read by LiteLLM from its standard variables |
 
----
+LLM calls use temperature 0 and request JSON output where the provider supports it. Otherwise QueryGate extracts
+the JSON from the text reply. If an LLM call fails in `auto` mode, the rules-only result is returned with a notice.
 
-## 🧠 Powered By
+### Providers
 
-- LLM (e.g., OpenAI GPT-4, Claude, etc.)
-- Spark SQL grammar rules embedded in the prompt
-- Python-based orchestration
+Any model [LiteLLM supports](https://docs.litellm.ai/docs/providers), for example:
 
----
+| Provider | Model string | Key |
+|---|---|---|
+| Google Gemini | `gemini/gemini-2.5-flash` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
+| OpenAI | `openai/gpt-4o-mini` | `OPENAI_API_KEY` |
+| Anthropic | `anthropic/claude-sonnet-4-5` | `ANTHROPIC_API_KEY` |
+| Ollama (local) | `ollama/llama3.1` | none; set `QUERYGATE_API_BASE=http://localhost:11434` |
 
-## 📖 Citation
+## Accuracy and models
+
+The published benchmark results ([`benchmark/results/report.md`](https://github.com/vchaurasia95/querygate-spark-sql/blob/master/benchmark/results/report.md),
+DOI above) were measured with **gemini-2.5-flash** against Apache Spark 4.0.1 ground truth. Quality varies by
+model: smaller or local models may miss more problems or produce more false warnings. The rules layer gives the
+same results with any model, or with none. The benchmark report also compares QueryGate with external
+baselines, including the same model with a plain prompt.
+
+## Privacy
+
+In `rules` mode nothing leaves your machine. In `llm` and `auto` mode, **the SQL text is sent to the model
+provider you configure** (or to your own endpoint with `QUERYGATE_API_BASE`). QueryGate sends no data
+itself and has no telemetry. Use `--mode rules` (or `QUERYGATE_MODE=rules`) for queries that must not leave your
+environment.
+
+## Repository layout
+
+```
+src/querygate_spark/   the library (published to PyPI)
+tests/                 unit tests (no network)
+benchmark/             queries, Spark ground truth, harness and results (not shipped in the package)
+examples/adk_agent/    the original Google ADK runtime, kept as an optional example
+```
+
+## Citation
 
 If you use QueryGate or its benchmark, please cite it via the DOI above (see [CITATION.cff](CITATION.cff)).
 
----
+## License
 
-## 📝 License
-
-Apache License 2.0 (see [LICENSE](LICENSE)). Benchmark queries and results under `benchmark/` are licensed CC BY 4.0 (see [benchmark/LICENSE-DATA](benchmark/LICENSE-DATA)).
-
----
-
-## 📬 Contact
-
-Created by [Vishal Chaurasia](mailto:vchaurasia95@gmail.com)
+Apache License 2.0 (see [LICENSE](LICENSE)). Benchmark queries and results under `benchmark/` are licensed CC BY 4.0
+(see [benchmark/LICENSE-DATA](benchmark/LICENSE-DATA)).
