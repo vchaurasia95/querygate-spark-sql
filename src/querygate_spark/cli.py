@@ -3,6 +3,7 @@
     querygate check query.sql [more.sql ...]
     querygate check -                # read SQL from stdin
     querygate check --mode rules --json query.sql
+    querygate check --env-file ~/.querygate.env query.sql
 
 Exit code (worst over all inputs): 0 valid, 1 warning, 2 invalid, 3 error.
 """
@@ -36,8 +37,16 @@ def main(argv=None) -> int:
     c.add_argument("--mode", choices=["auto", "rules", "llm"], help="env QUERYGATE_MODE (default auto)")
     c.add_argument("--api-base", help="base URL for self-hosted / Ollama (env QUERYGATE_API_BASE)")
     c.add_argument("--timeout", type=float, help="LLM timeout in seconds (env QUERYGATE_TIMEOUT)")
+    c.add_argument("--env-file", help="load this .env file (env QUERYGATE_ENV_FILE; default ./.env if present)")
     c.add_argument("--json", action="store_true", help="machine-readable output")
     a = p.parse_args(argv)
+
+    from .dotenv import load_dotenv_once
+    try:
+        load_dotenv_once(a.env_file) if a.env_file else load_dotenv_once()
+    except FileNotFoundError as e:
+        print(f"querygate: {e}", file=sys.stderr)
+        return EXIT_CODES["error"]
 
     worst, out = 0, []
     for path in a.files:

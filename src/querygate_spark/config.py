@@ -7,6 +7,11 @@
 | QUERYGATE_API_KEY   | API key passed to LiteLLM as api_key (overrides provider vars)  |
 | QUERYGATE_API_BASE  | base URL for self-hosted / Ollama endpoints                     |
 | QUERYGATE_TIMEOUT   | LLM request timeout in seconds (default 60)                     |
+| QUERYGATE_ENV_FILE  | explicit .env file to load (default: ./.env if present)         |
+| QUERYGATE_DOTENV    | set to 0 / false / no to disable .env loading                   |
+
+A .env file fills in only variables that are not already set in the real
+environment; kwargs and CLI flags override both (see dotenv.py).
 
 Provider keys are read by LiteLLM from its standard variables (GEMINI_API_KEY or
 GOOGLE_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, ...).
@@ -31,7 +36,11 @@ class Settings:
 
 
 def resolve(model=None, mode=None, api_key=None, api_base=None, timeout=None, env=None) -> Settings:
-    env = os.environ if env is None else env
+    if env is None:
+        # lazily load ./.env (or QUERYGATE_ENV_FILE) once; real env vars win
+        from .dotenv import load_dotenv_once
+        load_dotenv_once()
+        env = os.environ
     mode = (mode or env.get("QUERYGATE_MODE") or "auto").strip().lower()
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")

@@ -56,9 +56,10 @@ include = [
     "/README.md",
     "/LICENSE",
     "/CITATION.cff",
+    "/CHANGELOG.md",
     "/pyproject.toml",
 ]
-exclude = ["tests/**/__pycache__"]
+exclude = ["tests/**/__pycache__", "**/.env", "**/*.env", "**/.env.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -11,6 +11,17 @@ if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
 
+@pytest.fixture(autouse=True)
+def _no_dotenv(monkeypatch):
+    """Never load a real .env (e.g. the repo's) during tests; dotenv tests opt back in."""
+    monkeypatch.setenv("QUERYGATE_DOTENV", "0")
+    monkeypatch.delenv("QUERYGATE_ENV_FILE", raising=False)
+    from querygate_spark import dotenv
+    dotenv._reset_for_tests()
+    yield
+    dotenv._reset_for_tests()
+
+
 class FakeLiteLLM(types.ModuleType):
     """Records calls; returns queued responses (str) or raises queued exceptions."""
 

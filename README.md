@@ -74,7 +74,31 @@ Keyword arguments to `validate()` and CLI flags override environment variables.
 | `QUERYGATE_API_KEY` | | API key passed to LiteLLM (overrides provider variables) |
 | `QUERYGATE_API_BASE` | `--api-base` | Base URL for self-hosted or Ollama endpoints |
 | `QUERYGATE_TIMEOUT` | `--timeout` | LLM request timeout in seconds (default 60) |
+| `QUERYGATE_ENV_FILE` | `--env-file` | Explicit `.env` file to load (default: `./.env` if present) |
+| `QUERYGATE_DOTENV` | | Set to `0` / `false` / `no` to disable `.env` loading |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, ... | | Provider keys, read by LiteLLM from its standard variables |
+
+### .env file
+
+QueryGate reads a `.env` file from the **current working directory**, if one exists. It does not search parent
+directories. This needs no extra dependency.
+
+```dotenv
+# .env  (never commit this file)
+QUERYGATE_MODEL=gemini/gemini-2.5-flash
+GEMINI_API_KEY=your-key-here
+# or: QUERYGATE_MODEL=openai/gpt-4o-mini and OPENAI_API_KEY=...
+```
+
+- **Precedence:** keyword arguments and CLI flags win over real environment variables, which win over `.env`
+  values. A `.env` file only fills in variables that are not already set.
+- **Another file:** `QUERYGATE_ENV_FILE=/path/to/file` or `querygate check --env-file PATH ...`. An explicit file must
+  exist. A missing default `./.env` is silently ignored.
+- **Opt out:** set `QUERYGATE_DOTENV=0` (or `false` / `no`).
+- **Format:** `KEY=VALUE`, optional `export`, single or double quotes (`
+` escapes in double quotes), `#`
+  comments. Values are never logged.
+- Keep `.env` out of version control: add it to `.gitignore`.
 
 LLM calls use temperature 0 and request JSON output where the provider supports it. Otherwise QueryGate extracts
 the JSON from the text reply. If an LLM call fails in `auto` mode, the rules-only result is returned with a notice.
