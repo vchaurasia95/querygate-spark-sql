@@ -1,8 +1,8 @@
-"""validate() short-circuits on certain rule failures without calling the LLM.
-These queries never reach the model, so no API key or network is needed."""
+"""validate() short-circuits on certain rule failures without calling the LLM,
+and runs fully offline in rules mode."""
 import pytest
 
-from querygate.api import validate
+from querygate_spark import validate
 
 
 @pytest.mark.parametrize("sql,token", [
@@ -11,18 +11,18 @@ from querygate.api import validate
     ("SELECT pay_id FROM payments WHERE note RLIKE 'ab[c'", "ab[c"),
     ("SELECT CAST('2025-02-30' AS DATE)", "2025-02-30"),
 ])
-def test_rules_short_circuit(sql, token):
-    r = validate(sql)
-    assert r["isValidSQL"] is False
-    assert r["stage"] == "rules"
-    assert r["llm_called"] is False
-    assert r["latency_ms"]["llm"] is None
-    assert token.lower() in r["summary"].lower()
-    assert r["output_error"] is None
+def test_rules_short_circuit_in_llm_mode(fake_litellm, sql, token):
+    r = validate(sql, mode="llm", model="gemini/gemini-2.5-flash", api_key="k")
+    assert r.verdict == "invalid" and r.stage == "rules"
+    assert r.llm_called is False and fake_litellm.calls == []
+    assert token.lower() in r.summary.lower()
+    assert all(m.source == "rules" for m in r.messages)
 
 
-def test_parse_error_does_not_run_rules():
-    # SQLGlot ParseError goes to the error interpreter, so rules never see it;
-    # here we only check that the rules path did not claim it.
-    from querygate.tools import syntax_validator
-    assert syntax_validator.validate_sql_syntax("SELECT TRUE && FALSE")["valid"] is False
+def test_rules_mode_offline(no_litellm):
+    r = validate("SELECT TRUE && FALSE", mode="rules")
+    assert r.verdict == "invalid" and r.stage == "parser"
+    assert "\x1b[" not in r.summary  # ANSI codes stripped from the parser message
+    assert validate("SELECT id FROM users", mode="rules").verdict == "valid"
+    w = validate("SELECT total / divisor FROM payments", mode="rules")
+    assert w.verdict == "warning" and w.messages[0].rule == "division_may_fail"

@@ -2,7 +2,7 @@
 All findings are warnings. Examples are invented and not taken from heldout3."""
 import pytest
 
-from querygate.tools import rules
+from querygate_spark import rules
 
 
 def found(sql, rule):

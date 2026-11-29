@@ -23,8 +23,8 @@ from google.genai import types
 
 from . import pipeline
 from .custom_agent import coordinator_agent as _coord
-from .tools import rules as _rules
-from .tools.syntax_validator import validate_sql_syntax
+from querygate_spark import rules as _rules
+from querygate_spark.parser import validate_sql_syntax
 
 _STAGES = {"ModelBasedValidatorAgent": "model_validator",
            "ErrorInterpreterAgent": "error_interpreter",

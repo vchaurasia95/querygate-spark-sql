@@ -4,7 +4,7 @@ from google.adk.agents import LlmAgent
 from google.genai import types
 
 from .custom_agent.coordinator_agent import CoordinatorAgent
-from .requirements import error_interpreter, model_validator
+from querygate_spark.prompts import error_interpreter, model_validator
 
 MODEL = "gemini-2.5-flash"
 

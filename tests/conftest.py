@@ -1,15 +1,49 @@
-"""Load the repo as package "querygate" regardless of the folder name
-(the checkout folder contains hyphens, so it cannot be imported by name)."""
-import importlib.util
+"""Make the src/ layout importable without installing, and give tests a
+fake `litellm` module so nothing ever touches the network."""
 import os
 import sys
+import types
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import pytest
 
-if "querygate" not in sys.modules:
-    spec = importlib.util.spec_from_file_location(
-        "querygate", os.path.join(REPO, "__init__.py"),
-        submodule_search_locations=[REPO])
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["querygate"] = mod
-    spec.loader.exec_module(mod)
+SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
+if SRC not in sys.path:
+    sys.path.insert(0, SRC)
+
+
+class FakeLiteLLM(types.ModuleType):
+    """Records calls; returns queued responses (str) or raises queued exceptions."""
+
+    def __init__(self):
+        super().__init__("litellm")
+        self.calls, self.queue = [], []
+        self.keys_ok = True
+
+    def completion(self, **kwargs):
+        self.calls.append(kwargs)
+        item = self.queue.pop(0) if self.queue else '{"isValidSQL": true, "summary": "ok"}'
+        if isinstance(item, Exception):
+            raise item
+        msg = types.SimpleNamespace(content=item)
+        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+
+    def validate_environment(self, model=None):
+        return {"keys_in_environment": self.keys_ok, "missing_keys": [] if self.keys_ok else ["FAKE_API_KEY"]}
+
+
+@pytest.fixture
+def fake_litellm(monkeypatch):
+    fake = FakeLiteLLM()
+    monkeypatch.setitem(sys.modules, "litellm", fake)
+    for var in ("QUERYGATE_MODEL", "QUERYGATE_MODE", "QUERYGATE_API_KEY", "QUERYGATE_API_BASE",
+                "QUERYGATE_TIMEOUT"):
+        monkeypatch.delenv(var, raising=False)
+    return fake
+
+
+@pytest.fixture
+def no_litellm(monkeypatch):
+    """Simulate a core-only install (litellm not importable)."""
+    monkeypatch.setitem(sys.modules, "litellm", None)
+    for var in ("QUERYGATE_MODEL", "QUERYGATE_MODE", "QUERYGATE_API_KEY", "QUERYGATE_API_BASE"):
+        monkeypatch.delenv(var, raising=False)

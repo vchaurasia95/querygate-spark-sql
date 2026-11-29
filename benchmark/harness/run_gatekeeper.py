@@ -17,38 +17,76 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 
 
+SRC = os.path.join(common.REPO, "src")
+
+
+def _parse_text(text):
+    """(isValidSQL, summary, output_format, output_error) from raw model text."""
+    if SRC not in sys.path:
+        sys.path.insert(0, SRC)
+    from querygate_spark.llm import extract_json
+    obj = extract_json(text)
+    if obj is None or "isValidSQL" not in obj:
+        return None, None, "output_error", "non-JSON response" if obj is None else "JSON missing isValidSQL"
+    v = obj["isValidSQL"]
+    v = v.strip().lower() == "true" if isinstance(v, str) else bool(v)
+    return v, obj.get("summary"), "json", None
+
+
+def _record_from_result(res):
+    """Map a querygate_spark Result to the benchmark record schema."""
+    lat = res.latency_ms or {}
+    return {
+        "isValidSQL": None if res.verdict == "error" else res.verdict != "invalid",
+        "warning": res.verdict == "warning",
+        "warnings": [m.text for m in res.messages if m.severity == "warning"],
+        "summary": res.summary if res.messages else ("Query is syntactically valid Spark SQL." if res.verdict == "valid" else None),
+        "stage": res.stage, "llm_called": res.llm_called,
+        "rule_findings": [{"rule": m.rule, "severity": m.severity, "message": m.text}
+                          for m in res.messages if m.source == "rules"],
+        "latency_ms": {"parser": lat.get("parser"), "rules": lat.get("rules"), "llm": lat.get("llm"),
+                       "total": lat.get("total")},
+        "raw_response": res.raw, "output_format": "json" if res.verdict != "error" else "exception",
+        "output_error": res.error, "model": res.model,
+    }
+
+
 def get_validator(impl, code_dir):
+    if impl in ("pkg", "v0.4"):
+        # this checkout: the querygate_spark package (LiteLLM), LLM mode
+        if SRC not in sys.path:
+            sys.path.insert(0, SRC)
+        from querygate_spark import validate
+
+        def run_pkg(sql):
+            res = validate(sql, mode="llm")
+            if res.verdict == "error":
+                raise RuntimeError(res.error or "validation error")  # lets run_with_retry back off on 429s
+            return _record_from_result(res)
+        return run_pkg, _parse_text
     if impl in ("v0.2", "v0.3"):
-        # v0.2+ expose api.validate; code_dir (default: this checkout) may be a
-        # worktree of an older tag, loaded by path via its own validate.py.
-        root = os.path.abspath(code_dir or common.REPO)
+        # an older tag checked out as a worktree; its validate.py exposes api.validate (ADK)
+        if not code_dir:
+            sys.exit(f"--code-dir (a worktree of tag {impl}) is required; use --impl pkg for this checkout")
+        root = os.path.abspath(code_dir)
         import importlib.util
         spec = importlib.util.spec_from_file_location("qg_validate_entry", os.path.join(root, "validate.py"))
         qv = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(qv)
         qv.load_package()
-        from querygate.api import validate, _parse  # noqa: F401
-        return validate, _parse
+        from querygate.api import validate  # noqa: F401
+        return validate, _parse_text
     if impl == "v0.1":
         if not code_dir:
             sys.exit("--code-dir is required for --impl v0.1")
         import gatekeeper_v01
-        sys.path.insert(0, common.REPO)
-        import validate as qv
-        qv.load_package()
-        from querygate.api import _parse   # same JSON parsing rules for both impls
-        return gatekeeper_v01.make_validate(os.path.abspath(code_dir)), _parse
+        return gatekeeper_v01.make_validate(os.path.abspath(code_dir)), _parse_text
     if impl == "rules":
         # Ablation: the deterministic layer alone (SQLGlot parse + rules), no LLM.
-        root = os.path.abspath(code_dir or common.REPO)
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("qg_validate_entry", os.path.join(root, "validate.py"))
-        qv = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(qv)
-        qv.load_package()
-        from querygate.api import _parse
-        from querygate.tools import rules
-        from querygate.tools.syntax_validator import validate_sql_syntax
+        if SRC not in sys.path:
+            sys.path.insert(0, SRC)
+        from querygate_spark import rules
+        from querygate_spark.parser import validate_sql_syntax
 
         def rules_only(sql):
             t0 = time.perf_counter()
@@ -68,7 +106,7 @@ def get_validator(impl, code_dir):
                     "rule_findings": [f.to_dict() for f in findings], "parser_valid": p["valid"],
                     "latency_ms": {"parser": None, "rules": ms, "llm": None, "total": ms},
                     "raw_response": None, "output_format": "rules", "output_error": None}
-        return rules_only, _parse
+        return rules_only, _parse_text
     sys.exit(f"unknown impl {impl}")
 
 
@@ -102,7 +140,7 @@ def run_with_retry(fn, sql, parse, max_retries=6):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--impl", required=True, choices=["v0.1", "v0.2", "v0.3", "rules"])
+    ap.add_argument("--impl", required=True, choices=["v0.1", "v0.2", "v0.3", "v0.4", "pkg", "rules"])
     ap.add_argument("--code-dir")
     ap.add_argument("--split", default="all")
     ap.add_argument("--runs", type=int, default=3)

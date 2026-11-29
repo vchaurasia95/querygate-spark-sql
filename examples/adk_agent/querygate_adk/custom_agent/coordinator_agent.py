@@ -5,8 +5,8 @@ import json
 from typing import AsyncGenerator
 from pydantic import Field
 from google.genai import types
-from ..tools.syntax_validator import validate_sql_syntax
-from ..tools import rules as rule_checks
+from querygate_spark.parser import validate_sql_syntax
+from querygate_spark import rules as rule_checks
 
 RULES_AUTHOR = "QueryGateRules"
 
