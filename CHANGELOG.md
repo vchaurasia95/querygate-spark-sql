@@ -2,6 +2,16 @@
 
 All notable changes to `querygate-spark`.
 
+## 0.4.3 (2026-11-29)
+
+README fixes for the PyPI page; no code changes.
+
+- Fixed a broken inline code span in the ".env file" section (a literal line break where `\n` was meant).
+- Links to `CITATION.cff`, `LICENSE` and `benchmark/LICENSE-DATA` are now absolute GitHub URLs, so they work on
+  PyPI.
+- The Python example now defines `sql` before using it, and notes that `latency_ms` has an `llm` entry only when
+  the LLM was called.
+
 ## 0.4.2 (2026-11-29)
 
 - **Verbose mode.** `querygate check -v` prints a per-stage trace to stderr:
@@ -35,9 +45,10 @@ All notable changes to `querygate-spark`.
 
 First PyPI package (published to TestPyPI only).
 
-- Library `querygate_spark` with `validate(sql, *, model=None, mode=None, api_key=None, api_base=None,
-  timeout=None)`, returning a `Result` (verdict valid / warning / invalid / error, messages with their source,
-  stage, latencies, model, raw response, notice).
+- Library `querygate_spark` with
+  `validate(sql, *, model=None, mode=None, api_key=None, api_base=None, timeout=None)`, returning a `Result`
+  (verdict valid / warning / invalid / error, messages with their source, stage, latencies, model, raw response,
+  notice).
 - Pipeline: SQLGlot parser, then deterministic rules (no schema, no network), then an optional LLM. A certain
   rule finding skips the LLM call. Rule warnings and the LLM's warning are merged.
 - LLM calls through LiteLLM (any provider, including Ollama), replacing the Google ADK runtime. The prompts are

@@ -53,11 +53,12 @@ q.sql: INVALID  (stage: rules, mode: rules)
 ```python
 from querygate_spark import validate
 
-r = validate("SELECT total / divisor AS ratio FROM payments")
+sql = "SELECT total / divisor AS ratio FROM payments"
+r = validate(sql)
 r.verdict       # "warning"
 r.messages      # [Message(source="rules", severity="warning", text="'/ divisor' fails under ANSI ...")]
 r.stage         # "rules", "parser", "model_validator" or "error_interpreter"
-r.latency_ms    # {"parser": ..., "rules": ..., "llm": ..., "total": ...}
+r.latency_ms    # {"parser": ..., "rules": ..., "total": ...}, plus "llm": ... only when the LLM was called
 r.to_dict()
 
 validate(sql, mode="rules")                          # never calls an LLM
@@ -96,9 +97,7 @@ GEMINI_API_KEY=your-key-here
 - **Another file:** `QUERYGATE_ENV_FILE=/path/to/file` or `querygate check --env-file PATH ...`. An explicit file must
   exist. A missing default `./.env` is silently ignored.
 - **Opt out:** set `QUERYGATE_DOTENV=0` (or `false` / `no`).
-- **Format:** `KEY=VALUE`, optional `export`, single or double quotes (`
-` escapes in double quotes), `#`
-  comments. Values are never logged.
+- **Format:** `KEY=VALUE`, optional `export`, single or double quotes (`\n` escapes in double quotes), `#` comments. Values are never logged.
 - Keep `.env` out of version control: add it to `.gitignore`.
 
 LLM calls use temperature 0 and request JSON output where the provider supports it. Otherwise QueryGate extracts
@@ -171,9 +170,9 @@ examples/adk_agent/    the original Google ADK runtime, kept as an optional exam
 
 ## Citation
 
-If you use QueryGate or its benchmark, please cite it via the DOI above (see [CITATION.cff](CITATION.cff)).
+If you use QueryGate or its benchmark, please cite it via the DOI above (see [CITATION.cff](https://github.com/vchaurasia95/querygate-spark-sql/blob/master/CITATION.cff)).
 
 ## License
 
-Apache License 2.0 (see [LICENSE](LICENSE)). Benchmark queries and results under `benchmark/` are licensed CC BY 4.0
-(see [benchmark/LICENSE-DATA](benchmark/LICENSE-DATA)).
+Apache License 2.0 (see [LICENSE](https://github.com/vchaurasia95/querygate-spark-sql/blob/master/LICENSE)). Benchmark queries and results under `benchmark/` are licensed CC BY 4.0
+(see [benchmark/LICENSE-DATA](https://github.com/vchaurasia95/querygate-spark-sql/blob/master/benchmark/LICENSE-DATA)).
