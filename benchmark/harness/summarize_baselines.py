@@ -270,6 +270,29 @@ def main():
             m = majority(runs)
             if m in ("invalid", "warning"):
                 out.append(f"- {q} / {s} ({result(s, q)}): {rep(runs, m)['message'][:220]}")
+    # runtime-only faults on heldout2: faulty with ANSI on but pass EXPLAIN
+    ro = sorted(q for q, t in truth.items() if t["split"] == "heldout2" and t["faulty"] and t["explain_ok"])
+    rr_ro = json.load(open(os.path.join(B, "runtime_only_right_reason.json"), encoding="utf-8"))
+    out += ["", f"### Runtime-only faults (heldout2): {len(ro)} faulty queries that pass Spark EXPLAIN with ANSI on", "",
+            "Right reason = the message names the actual runtime risk (hand check, "
+            "`results/baselines/runtime_only_right_reason.json`). \"LLM needed\" = runs whose verdict required an LLM call.", "",
+            "| system | flagged (majority) | right reason | flips | LLM needed |", "|---|---|---|---|---|"]
+    for s in ("rules-only", "v0.3", "v0.4", "plain LLM"):
+        flagged = [q for q in ro if majority(S[s].get(q, [])) in ("invalid", "warning")]
+        right = [q for q in flagged if rr_ro.get(s, {}).get(q, {}).get("reason") == "right"]
+        nr = max(len(S[s].get(q, [])) for q in ro)
+        flips = sum(len({x["verdict"] for x in S[s].get(q, [])}) > 1 for q in ro) if nr > 1 else "-"
+        need = {"rules-only": "never (no LLM)",
+                "v0.3": "for 7 of 12 (the 6 warnings and the 1 miss); the 5 invalid verdicts come from rules without a call",
+                "v0.4": "for 7 of 12 (the 6 warnings and the 1 miss); the 5 invalid verdicts come from rules without a call",
+                "plain LLM": "always"}[s]
+        out.append(f"| {s} | {len(flagged)}/{len(ro)} | {len(right)}/{len(ro)} | {flips} | {need} |")
+    out += ["", "Per query (verdict of each run):", "", "| id | rules-only | v0.3 | v0.4 | plain LLM | plain LLM right reason |",
+            "|---|---|---|---|---|---|"]
+    for q in ro:
+        cells = [" ".join(x["verdict"] for x in S[s].get(q, [])) for s in ("rules-only", "v0.3", "v0.4", "plain LLM")]
+        pr = rr_ro["plain LLM"].get(q, {"reason": "-", "note": "not flagged"})
+        out.append(f"| {q} | " + " | ".join(cells) + f" | {pr['reason']}: {pr['note']} |")
     calls = sum(r.get("api_calls", 0) for r in read(os.path.join(B, "plain_llm", "records.jsonl")))
     out += ["", f"Plain-LLM API calls: {calls}. SQLFluff, sqlsure and Spark EXPLAIN make no API calls.", ""]
     with open(os.path.join(B, "report_baselines.md"), "w", encoding="utf-8") as f:

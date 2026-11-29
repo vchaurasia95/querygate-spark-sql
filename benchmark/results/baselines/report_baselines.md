@@ -190,4 +190,32 @@ Faulty: right-reason hits / n (wrong-reason flags in brackets). Controls: false 
 - f_sort_top_spenders_asc / plain LLM (hit_warning): The CTE `top_2_customers_by_spend` uses `ORDER BY total ASC LIMIT 2`, which selects the two customers with the *lowest* total spend. This contradicts the 'top' in its name and will likely return a misleading result if th
 - f_through_june_30 / plain LLM (hit_warning): The alias 'orders_through_june_30' suggests including orders on June 30, 2025, but the 'WHERE' clause 'order_ts < '2025-06-30'' excludes any orders from that specific day.
 
+### Runtime-only faults (heldout2): 12 faulty queries that pass Spark EXPLAIN with ANSI on
+
+Right reason = the message names the actual runtime risk (hand check, `results/baselines/runtime_only_right_reason.json`). "LLM needed" = runs whose verdict required an LLM call.
+
+| system | flagged (majority) | right reason | flips | LLM needed |
+|---|---|---|---|---|
+| rules-only | 11/12 | 11/12 | - | never (no LLM) |
+| v0.3 | 11/12 | 11/12 | 0 | for 7 of 12 (the 6 warnings and the 1 miss); the 5 invalid verdicts come from rules without a call |
+| v0.4 | 11/12 | 11/12 | - | for 7 of 12 (the 6 warnings and the 1 miss); the 5 invalid verdicts come from rules without a call |
+| plain LLM | 11/12 | 9/12 | 3 | always |
+
+Per query (verdict of each run):
+
+| id | rules-only | v0.3 | v0.4 | plain LLM | plain LLM right reason |
+|---|---|---|---|---|---|
+| h2_array_index_column | warning | warning warning warning | warning | invalid invalid invalid | wrong: Blames possibly wrong column types, or 'pos' not existing (run 3); never says the index may be past the end of the array. |
+| h2_cast_str_bigint | warning | warning warning warning | warning | warning warning warning | right: Names the non-numeric amount_str values (NULL with ANSI off; no mention of the ANSI failure). |
+| h2_cast_str_date | warning | warning warning warning | warning | warning warning warning | right: Names invalid date strings in created_str. |
+| h2_date_format_week | invalid | invalid invalid invalid | invalid | warning warning warning | wrong: Says 'ww' is not ISO week numbering; the actual bug is that Spark 3+ rejects week-based pattern letters, so the query fails. |
+| h2_div_by_column | warning | warning warning warning | warning | invalid warning warning | right: Names division by a zero divisor. |
+| h2_element_at_zero | invalid | invalid invalid invalid | invalid | invalid invalid invalid | right: Names 1-based element_at and index 0. |
+| h2_int_add_overflow | valid | valid valid valid | valid | valid valid valid | -: not flagged |
+| h2_mod_by_column | warning | warning warning warning | warning | warning warning invalid | right: Names modulo by a zero divisor. |
+| h2_regexp_replace_dangling | invalid | invalid invalid invalid | invalid | invalid invalid invalid | right: Names the dangling * quantifier. |
+| h2_rlike_open_bracket | invalid | invalid invalid invalid | invalid | invalid invalid invalid | right: Names the unclosed character class. |
+| h2_to_date_mismatch | warning | warning warning warning | warning | warning valid warning | right: Names created_str values not matching yyyy-MM-dd (2 of 3 runs flag it). |
+| h2_unix_ts_letter_n | invalid | invalid invalid invalid | invalid | warning warning warning | right: Names 'N' as an invalid pattern letter (says NULL results rather than a failure). |
+
 Plain-LLM API calls: 511. SQLFluff, sqlsure and Spark EXPLAIN make no API calls.

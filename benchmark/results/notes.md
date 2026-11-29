@@ -130,3 +130,10 @@ an independent measure. heldout3 was never run before the rules and prompt were 
 - Where a baseline beats v0.4: the two schema-dependent join errors on heldout2 (Spark EXPLAIN, SQLFluff RF rules and
   the plain LLM catch them); v0.4's noise warnings on 5 controls, which come from the v0.3-era runtime-risk rules; and
   f_sort_top_spenders_asc (plain LLM).
+- **Runtime-only faults on heldout2** (12 queries that fail only when run): the plain LLM flags 11/12 by majority, but
+  only 9/12 for the right reason. On h2_array_index_column it blames column types instead of the index being out of
+  range; on h2_date_format_week it says 'ww' is not ISO week numbering instead of that Spark rejects week-based
+  letters. It is unstable on 3: h2_div_by_column (invalid/warning/warning), h2_mod_by_column (warning/warning/invalid)
+  and h2_to_date_mismatch (warning/valid/warning, flagged in 2 of 3 runs). Rules-only, v0.3 and v0.4 flag 11/12, all
+  11 for the right reason, with no flips. Their 5 invalid verdicts come from the rules without an LLM call. All four
+  miss h2_int_add_overflow.
