@@ -1,0 +1,9 @@
+# pre-commit hooks for QueryGate (https://pre-commit.com).
+# Default: offline, deterministic rules only (no network, no API key).
+# Exit code 1 (warning) or 2 (invalid) fails the hook; see the README for options.
+- id: querygate
+  name: querygate (Spark SQL check)
+  description: Check Spark SQL files for runtime errors and silent wrong-answer bugs before they run.
+  entry: querygate check --mode rules
+  language: python
+  types_or: [sql]

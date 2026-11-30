@@ -47,6 +47,8 @@ def main(argv=None) -> int:
     c.add_argument("--timeout", type=float, help="LLM timeout in seconds (env QUERYGATE_TIMEOUT)")
     c.add_argument("--env-file", help="load this .env file (env QUERYGATE_ENV_FILE; default ./.env if present)")
     c.add_argument("--json", action="store_true", help="machine-readable output")
+    c.add_argument("--no-suggestions", action="store_true",
+                   help="hide the LLM's suggested fixes in text output (they stay in --json)")
     c.add_argument("-v", "--verbose", action="count", default=0,
                    help="trace every stage on stderr (-vv also prints the raw LLM response)")
     a = p.parse_args(argv)
@@ -92,6 +94,8 @@ def main(argv=None) -> int:
             print(f"  error: {res.error}")
         for m in res.messages:
             print(f"  - [{m.source}] {m.text}")
+            if m.suggestion and not a.no_suggestions:
+                print(f"    suggestion (unverified, check against your schema): {m.suggestion}")
     if a.json:
         print(json.dumps(out if len(out) != 1 else out[0], indent=2, default=str))
     return worst
@@ -155,6 +159,8 @@ def format_trace(name: str, trace: list, level: int = 1) -> list:
                 out.append(f"    summary: {_cap(r['summary'])}")
             if r.get("warning"):
                 out.append(f"    warning: {_cap(r['warning'])}")
+            if r.get("suggestion"):
+                out.append(f"    suggestion: {_cap(r['suggestion'])}")
             if level >= 2 and r.get("raw") is not None:
                 raw = r["raw"]
                 cut = f"\n    ... [truncated, {len(raw)} chars total]" if len(raw) > RAW_LIMIT else ""

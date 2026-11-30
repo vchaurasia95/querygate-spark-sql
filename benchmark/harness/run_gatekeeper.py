@@ -40,6 +40,7 @@ def _record_from_result(res):
         "isValidSQL": None if res.verdict == "error" else res.verdict != "invalid",
         "warning": res.verdict == "warning",
         "warnings": [m.text for m in res.messages if m.severity == "warning"],
+        "suggestions": [m.suggestion for m in res.messages if m.severity == "warning" and m.suggestion],
         "summary": res.summary if res.messages else ("Query is syntactically valid Spark SQL." if res.verdict == "valid" else None),
         "stage": res.stage, "llm_called": res.llm_called,
         "rule_findings": [{"rule": m.rule, "severity": m.severity, "message": m.text}

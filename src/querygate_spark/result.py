@@ -14,6 +14,7 @@ class Message:
     severity: str        # "invalid" | "warning" | "info"
     text: str
     rule: Optional[str] = None
+    suggestion: Optional[str] = None   # LLM warnings only: a possible fix, not verified against any schema
 
 
 @dataclass
