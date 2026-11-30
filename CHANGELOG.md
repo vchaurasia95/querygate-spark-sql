@@ -2,8 +2,7 @@
 
 All notable changes to `querygate-spark`.
 
-## 0.5.0 (unreleased)
-
+## 0.5.0
 - **Suggested fixes are a separate field.** LLM warnings now return the finding (`Message.text`) and an optional
   fix (`Message.suggestion`, `"suggestion"` in `--json`). The CLI prints it labelled "unverified, check against
   your schema"; `--no-suggestions` hides it from text output.
