@@ -49,7 +49,7 @@ def fake_litellm(monkeypatch):
     fake = FakeLiteLLM()
     monkeypatch.setitem(sys.modules, "litellm", fake)
     for var in ("QUERYGATE_MODEL", "QUERYGATE_MODE", "QUERYGATE_API_KEY", "QUERYGATE_API_BASE",
-                "QUERYGATE_TIMEOUT"):
+                "QUERYGATE_TIMEOUT", "QUERYGATE_SUGGEST"):
         monkeypatch.delenv(var, raising=False)
     return fake
 
@@ -58,5 +58,5 @@ def fake_litellm(monkeypatch):
 def no_litellm(monkeypatch):
     """Simulate a core-only install (litellm not importable)."""
     monkeypatch.setitem(sys.modules, "litellm", None)
-    for var in ("QUERYGATE_MODEL", "QUERYGATE_MODE", "QUERYGATE_API_KEY", "QUERYGATE_API_BASE"):
+    for var in ("QUERYGATE_MODEL", "QUERYGATE_MODE", "QUERYGATE_API_KEY", "QUERYGATE_API_BASE", "QUERYGATE_SUGGEST"):
         monkeypatch.delenv(var, raising=False)

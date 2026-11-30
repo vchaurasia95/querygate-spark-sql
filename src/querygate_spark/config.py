@@ -7,6 +7,7 @@
 | QUERYGATE_API_KEY   | API key passed to LiteLLM as api_key (overrides provider vars)  |
 | QUERYGATE_API_BASE  | base URL for self-hosted / Ollama endpoints                     |
 | QUERYGATE_TIMEOUT   | LLM request timeout in seconds (default 60)                     |
+| QUERYGATE_SUGGEST   | 1 / true / yes: ask the LLM for a suggested fix (default off)   |
 | QUERYGATE_ENV_FILE  | explicit .env file to load (default: ./.env if present)         |
 | QUERYGATE_DOTENV    | set to 0 / false / no to disable .env loading                   |
 
@@ -33,9 +34,14 @@ class Settings:
     api_key: Optional[str] = None
     api_base: Optional[str] = None
     timeout: float = 60.0
+    suggest: bool = False   # second LLM call for a suggested fix, only on LLM warnings
 
 
-def resolve(model=None, mode=None, api_key=None, api_base=None, timeout=None, env=None) -> Settings:
+def _flag(v) -> bool:
+    return v.strip().lower() in ("1", "true", "yes", "on") if isinstance(v, str) else bool(v)
+
+
+def resolve(model=None, mode=None, api_key=None, api_base=None, timeout=None, env=None, suggest=None) -> Settings:
     if env is None:
         # lazily load ./.env (or QUERYGATE_ENV_FILE) once; real env vars win
         from .dotenv import load_dotenv_once
@@ -51,6 +57,7 @@ def resolve(model=None, mode=None, api_key=None, api_base=None, timeout=None, en
         api_key=api_key or env.get("QUERYGATE_API_KEY") or None,
         api_base=api_base or env.get("QUERYGATE_API_BASE") or None,
         timeout=float(t) if t not in (None, "") else 60.0,
+        suggest=_flag(suggest) if suggest is not None else _flag(env.get("QUERYGATE_SUGGEST") or ""),
     )
 
 

@@ -46,13 +46,13 @@ def _record_from_result(res):
         "rule_findings": [{"rule": m.rule, "severity": m.severity, "message": m.text}
                           for m in res.messages if m.source == "rules"],
         "latency_ms": {"parser": lat.get("parser"), "rules": lat.get("rules"), "llm": lat.get("llm"),
-                       "total": lat.get("total")},
+                       "suggest": lat.get("suggest"), "total": lat.get("total")},
         "raw_response": res.raw, "output_format": "json" if res.verdict != "error" else "exception",
         "output_error": res.error, "model": res.model,
     }
 
 
-def get_validator(impl, code_dir):
+def get_validator(impl, code_dir, suggest=False):
     if impl in ("pkg", "v0.4"):
         # this checkout: the querygate_spark package (LiteLLM), LLM mode
         if SRC not in sys.path:
@@ -60,7 +60,7 @@ def get_validator(impl, code_dir):
         from querygate_spark import validate
 
         def run_pkg(sql):
-            res = validate(sql, mode="llm")
+            res = validate(sql, mode="llm", suggest=suggest)
             if res.verdict == "error":
                 raise RuntimeError(res.error or "validation error")  # lets run_with_retry back off on 429s
             return _record_from_result(res)
@@ -147,10 +147,11 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--out", required=True)
     ap.add_argument("--sleep", type=float, default=1.0)
+    ap.add_argument("--suggest", action="store_true", help="--impl pkg only: also run the opt-in fix-suggester call")
     a = ap.parse_args()
 
     common.load_env_file()
-    fn, parse = get_validator(a.impl, a.code_dir)
+    fn, parse = get_validator(a.impl, a.code_dir, suggest=a.suggest)
     if a.split in ("heldout3", "wrong_dev"):
         import wrong_answer_truth  # wrong-answer splits have their own loader
         queries = wrong_answer_truth.load_wrong_answer(a.split)

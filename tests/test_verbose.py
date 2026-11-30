@@ -117,3 +117,22 @@ def test_api_base_shows_scheme_and_host_only(fake_litellm, tmp_path, capsys):
     err = capsys.readouterr().err
     assert "api_base: http://localhost:11434" in err
     assert "user:pw" not in err and "token=abc" not in err
+
+
+def test_verbose_shows_suggest_stage(fake_litellm, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("QUERYGATE_API_KEY", FAKE_KEY)
+    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
+                                      "warning_message": "Fan-out double counts amounts."}),
+                          json.dumps({"suggestion": "If amount is per order, sum it from orders alone."})]
+    sql = "SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id"
+    main(["check", "--mode", "llm", "--suggest", "-vv", sqlfile(tmp_path, sql)])
+    err = capsys.readouterr().err
+    assert "suggested fixes: requested" in err
+    assert "suggest: called fix suggester" in err and "suggestion: If amount is per order" in err
+    assert FAKE_KEY not in err
+
+
+def test_verbose_says_suggestions_off(fake_litellm, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("QUERYGATE_API_KEY", FAKE_KEY)
+    main(["check", "--mode", "llm", "-v", sqlfile(tmp_path, "SELECT id FROM users")])
+    assert "suggested fixes: off (default" in capsys.readouterr().err

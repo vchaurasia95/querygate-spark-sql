@@ -2,6 +2,19 @@
 
 All notable changes to `querygate-spark`.
 
+## 0.6.0 (unreleased)
+- **Behaviour change: suggested fixes are opt-in.** 0.5.0 showed a suggested fix by default; 0.6 does not.
+  Turn them on with `--suggest`, `QUERYGATE_SUGGEST=1` or `validate(sql, suggest=True)`. `--no-suggestions` now
+  turns them off even when `QUERYGATE_SUGGEST` is set. The pre-commit hook (rules mode) is not affected.
+- **Fixes come from a separate LLM call.** When suggestions are on and the model validator raises a warning,
+  QueryGate makes one more call with a new fix-suggester prompt (`prompts/fix_suggester.py`) that sees the SQL and
+  the warning. Detection uses the 0.5.0 model-validator prompt unchanged; any `suggestion` it returns is ignored.
+  Reason: in three experiments, small edits to fix wording inside the detection prompt each flipped 2 borderline
+  heldout3 catches. A failed suggestion call never changes the verdict (the CLI shows a note).
+- `-v` shows whether suggestions are on and a `suggest` stage; `-vv` adds its raw response. `latency_ms` has a
+  `suggest` entry when the call runs.
+- Benchmark harness: `--suggest` for `--impl pkg`; records `latency_ms.suggest`.
+
 ## 0.5.0
 - **Suggested fixes are a separate field.** LLM warnings now return the finding (`Message.text`) and an optional
   fix (`Message.suggestion`, `"suggestion"` in `--json`). The CLI prints it labelled "unverified, check against

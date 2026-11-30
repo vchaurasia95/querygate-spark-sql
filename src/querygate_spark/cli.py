@@ -4,6 +4,7 @@
     querygate check -                # read SQL from stdin
     querygate check --mode rules --json query.sql
     querygate check --env-file ~/.querygate.env query.sql
+    querygate check --suggest query.sql   # also ask the LLM for a suggested fix (extra call per LLM warning)
     querygate check -v query.sql     # trace of every stage on stderr; -vv adds the raw LLM response
 
 Exit code (worst over all inputs): 0 valid, 1 warning, 2 invalid, 3 error.
@@ -47,8 +48,12 @@ def main(argv=None) -> int:
     c.add_argument("--timeout", type=float, help="LLM timeout in seconds (env QUERYGATE_TIMEOUT)")
     c.add_argument("--env-file", help="load this .env file (env QUERYGATE_ENV_FILE; default ./.env if present)")
     c.add_argument("--json", action="store_true", help="machine-readable output")
-    c.add_argument("--no-suggestions", action="store_true",
-                   help="hide the LLM's suggested fixes in text output (they stay in --json)")
+    g = c.add_mutually_exclusive_group()
+    g.add_argument("--suggest", dest="suggest", action="store_const", const=True, default=None,
+                   help="when the LLM raises a warning, make one more LLM call for a suggested fix "
+                        "(unverified; env QUERYGATE_SUGGEST; default off)")
+    g.add_argument("--no-suggestions", dest="suggest", action="store_const", const=False,
+                   help="no suggested fixes, even if QUERYGATE_SUGGEST is set")
     c.add_argument("-v", "--verbose", action="count", default=0,
                    help="trace every stage on stderr (-vv also prints the raw LLM response)")
     a = p.parse_args(argv)
@@ -60,6 +65,8 @@ def main(argv=None) -> int:
         print(f"querygate: {e}", file=sys.stderr)
         return EXIT_CODES["error"]
 
+    if a.suggest and a.mode == "rules":
+        print("querygate: --suggest needs the LLM; ignored with --mode rules", file=sys.stderr)
     worst, out = 0, []
     for path in a.files:
         try:
@@ -72,7 +79,8 @@ def main(argv=None) -> int:
                 print(f"{path}: ERROR {e}", file=sys.stderr)
             continue
         try:
-            res = validate(sql, model=a.model, mode=a.mode, api_base=a.api_base, timeout=a.timeout)
+            res = validate(sql, model=a.model, mode=a.mode, api_base=a.api_base, timeout=a.timeout,
+                           suggest=a.suggest)
         except ValueError as e:  # bad configuration
             print(f"querygate: {e}", file=sys.stderr)
             return EXIT_CODES["error"]
@@ -94,7 +102,7 @@ def main(argv=None) -> int:
             print(f"  error: {res.error}")
         for m in res.messages:
             print(f"  - [{m.source}] {m.text}")
-            if m.suggestion and not a.no_suggestions:
+            if m.suggestion:
                 print(f"    suggestion (unverified, check against your schema): {m.suggestion}")
     if a.json:
         print(json.dumps(out if len(out) != 1 else out[0], indent=2, default=str))
@@ -116,7 +124,8 @@ def format_trace(name: str, trace: list, level: int = 1) -> list:
                     f"          mode: {r['mode_requested']} -> {r['mode_used']} ({r['mode_reason']})",
                     f"          model: {r['model']}; API key: {key}"
                     + (f"; api_base: {r['api_base']}" if r.get("api_base") else "")
-                    + f"; timeout: {r.get('timeout_s')}s"]
+                    + f"; timeout: {r.get('timeout_s')}s",
+                    f"          suggested fixes: {r.get('suggest_reason', 'off')}"]
         elif st == "input":
             out.append(f"  input: {r['chars_before']} -> {r['chars_after']} chars"
                        + (" (whitespace / trailing ';' removed)" if r.get("normalized") else " (unchanged)"))
@@ -159,12 +168,23 @@ def format_trace(name: str, trace: list, level: int = 1) -> list:
                 out.append(f"    summary: {_cap(r['summary'])}")
             if r.get("warning"):
                 out.append(f"    warning: {_cap(r['warning'])}")
-            if r.get("suggestion"):
-                out.append(f"    suggestion: {_cap(r['suggestion'])}")
             if level >= 2 and r.get("raw") is not None:
                 raw = r["raw"]
                 cut = f"\n    ... [truncated, {len(raw)} chars total]" if len(raw) > RAW_LIMIT else ""
                 out.append("    raw response:\n      " + raw[:RAW_LIMIT].replace("\n", "\n      ") + cut)
+        elif st == "suggest":
+            if r.get("skipped"):
+                out.append(f"  suggest: skipped ({r['skipped']})")
+                continue
+            out.append(f"  suggest: called {r['prompt']} on {r['model']}" + (f" ({r['ms']:.0f} ms)" if "ms" in r else ""))
+            if r.get("error"):
+                out.append(f"    error: {r['error']}")
+                continue
+            out.append(f"    suggestion: {_cap(r['suggestion'])}" if r.get("suggestion")
+                       else "    suggestion: none (the model was not confident of a safe fix)"
+                       if r.get("json_parse") != "failed" else "    suggestion: none (response was not valid JSON)")
+            if level >= 2 and r.get("raw") is not None:
+                out.append("    raw response:\n      " + _cap(r["raw"], RAW_LIMIT).replace("\n", "\n      "))
         elif st == "merge":
             out.append(f"  merge: kept {', '.join(r.get('kept') or []) or 'nothing'}"
                        + (f"; dropped {', '.join(r['dropped'])}" if r.get("dropped") else ""))

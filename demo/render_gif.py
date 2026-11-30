@@ -40,7 +40,7 @@ COMMANDS = [
     # Scene 2: a fan-out bug the rules cannot see; the LLM reviewer catches it
     "cat fanout.sql",
     "querygate check --mode rules fanout.sql",
-    "querygate check --mode llm fanout.sql",
+    "querygate check --mode llm --suggest fanout.sql",
 ]
 # The LLM step reads the model and key from the repository's .env (or the environment), like the CLI does.
 ROOT_ENV = HERE.parent / ".env"
