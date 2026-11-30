@@ -2,6 +2,27 @@
 
 All notable changes to `querygate-spark`.
 
+## 0.5.0 (unreleased)
+
+- **Suggested fixes are a separate field.** LLM warnings now return the finding (`Message.text`) and an optional
+  fix (`Message.suggestion`, `"suggestion"` in `--json`). The CLI prints it labelled "unverified, check against
+  your schema"; `--no-suggestions` hides it from text output.
+- **Model validator prompt:** `warning_message` describes the problem only; the new `suggestion` field must use
+  known-safe patterns, must not invent table or column names, must never use DISTINCT / SUM(DISTINCT ...) to undo
+  join duplicates, and should be left out when the model is not confident. The few-shot examples are unchanged
+  from v0.4: moving their fixes into a `suggestion` field cost 2 heldout3 catches in an ablation (both are
+  borderline queries that small wording changes flip). Motivated by a hand check of v0.4 fixes on heldout3
+  (`benchmark/results/v0.4-wrong/fix_quality.md`): 3 of 33 suggested fixes were wrong.
+- **Benchmark (`benchmark/results/v0.5b-wrong`, `v0.5b-regression`):** heldout3 verdicts identical to v0.4 on all
+  60 queries (33/36 caught, 0 false alarms, 3 noise); hand-checked fixes: 29 correct, 2 minor, 2 wrong (v0.4: 27 /
+  3 / 3). Earlier splits (1 run): heldout2 +1 catch (h2_int_add_overflow), dev60 +1 noise (sha2_257). The prompt
+  was revised after seeing heldout3, so heldout3 is not blind for this change.
+- Benchmark harness records `suggestions` per run.
+
+- `.pre-commit-hooks.yaml`: a `querygate` hook for [pre-commit](https://pre-commit.com) (rules mode by default).
+- README: demo GIF, a benchmark summary table near the top, and a pre-commit Quickstart.
+- `demo/`: the SQL files behind the demo, a `vhs` tape, and `render_gif.py`, which renders the GIF from a live run.
+
 ## 0.4.3 (2026-11-29)
 
 README fixes for the PyPI page; no code changes.

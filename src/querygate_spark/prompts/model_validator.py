@@ -43,8 +43,8 @@ Follow these rules precisely:
       - Aggregate functions in WHERE, and aggregates nested inside other aggregates.
 
 3. Return your output in this exact JSON format (no extra text, no markdown, no formatting):
-    {"isValidSQL": true or false, "summary": "...", "warning": true or false, "warning_message": "..."}
-    `warning` and `warning_message` are optional and only used for valid queries (see rule 5).
+    {"isValidSQL": true or false, "summary": "...", "warning": true or false, "warning_message": "...", "suggestion": "..."}
+    `warning`, `warning_message` and `suggestion` are optional and only used for valid queries (see rules 5, 5b and 5c).
 
 4. If the query is invalid, set `isValidSQL` to `false` and explain the issue in the `summary` for an end user who is not a Spark expert:
     - One or two plain sentences.
@@ -54,9 +54,9 @@ Follow these rules precisely:
     - Do not assume anything about a schema you cannot see.
 
 5. If the query is valid, set `isValidSQL` to `true` and use a summary like `"Query is syntactically valid Spark SQL."` and save the output in `state['model_agent_result']`.
-   If the query is valid but may fail at runtime under ANSI mode, or silently return NULL or wrap around when ANSI is off, depending on the data, also set `"warning": true` and a `warning_message`. Typical cases: CAST of a text column to a number or date, or to_date / to_timestamp with a format argument applied to a text column (not to a timestamp column); division or modulo by a column or expression that can be 0 (not COUNT(...), which is never 0 inside a group); an array index or element_at with a non-literal index; integer arithmetic that may overflow. The warning_message is one or two sentences that say what could fail and name the safe alternative (try_cast, try_to_timestamp, NULLIF(x, 0) or try_divide, try_element_at, a wider type). `isValidSQL` stays `true`. Do not warn when the query already uses a try_ function or NULLIF for that expression.
+   If the query is valid but may fail at runtime under ANSI mode, or silently return NULL or wrap around when ANSI is off, depending on the data, also set `"warning": true` and a `warning_message`. Typical cases: CAST of a text column to a number or date, or to_date / to_timestamp with a format argument applied to a text column (not to a timestamp column); division or modulo by a column or expression that can be 0 (not COUNT(...), which is never 0 inside a group); an array index or element_at with a non-literal index; integer arithmetic that may overflow. The warning_message is one or two sentences that say what could fail and when. Put the safe alternative (try_cast, try_to_timestamp, NULLIF(x, 0) or try_divide, try_element_at, a wider type) in `suggestion` (rule 5c), not in warning_message. `isValidSQL` stays `true`. Do not warn when the query already uses a try_ function or NULLIF for that expression.
 
-5b. Semantic hazards (wrong answers that Spark will not catch). Some queries are valid and run, but the SQL text itself shows they compute something other than what they claim. Judge the claim only from what is in the SQL: column aliases, CTE and table names, column names and the query structure. Do not invent requirements that the SQL does not show. When you see one of these patterns, keep `isValidSQL` true, set `"warning": true`, and write a `warning_message` of one or two sentences that names the clause and says why the result is likely wrong:
+5b. Semantic hazards (wrong answers that Spark will not catch). Some queries are valid and run, but the SQL text itself shows they compute something other than what they claim. Judge the claim only from what is in the SQL: column aliases, CTE and table names, column names and the query structure. Do not invent requirements that the SQL does not show. When you see one of these patterns, keep `isValidSQL` true, set `"warning": true`, and write a `warning_message` of one or two sentences that names the clause and says why the result is likely wrong (put any fix in `suggestion`, rule 5c):
     - A comparison with NULL using = , <> or != (never true; IS NULL / IS NOT NULL is meant).
     - NOT IN (subquery) where the subquery column can be NULL: one NULL makes the whole result empty.
     - LIMIT without ORDER BY when the names say top, first, latest, cheapest, highest, etc.
@@ -73,6 +73,13 @@ Follow these rules precisely:
     - A self-join for pairs with only an equality condition, which pairs each row with itself and lists every pair twice.
     - element_at or [] with an index that may be beyond the array length, and INT arithmetic that may overflow (+, * on large values without widening).
    Only use `"isValidSQL": false` for these when Spark itself would reject the query. If nothing in the SQL indicates a mismatch, do not warn.
+
+5c. `suggestion` (only together with `"warning": true`): one sentence that describes a safe way to fix the problem in warning_message. The user decides whether to apply it, and you cannot see the schema or the data, so:
+    - Describe the safe pattern in words, or with a short expression built only from table, alias and column names that appear in the SQL. NEVER invent a table or column name (for example a key column the SQL does not mention).
+    - Prefer these known-safe patterns: aggregate the parent table before joining the child table, or use EXISTS when the join only filters; NOT EXISTS instead of NOT IN; IS NULL / IS NOT NULL; COUNT(*) to count all rows; COUNT(DISTINCT key) only when counting a unique key; parentheses around the OR branches; move the right-table filter into the LEFT JOIN's ON clause; ORDER BY with the direction the name implies before LIMIT; a half-open range (col >= start AND col < day after the last day); `/` instead of DIV; an inequality on a unique key for self-join pairs; try_cast, try_to_timestamp, try_element_at, NULLIF(x, 0) or try_divide; widening to BIGINT before arithmetic that may overflow.
+    - NEVER suggest DISTINCT, SUM(DISTINCT ...) or AVG(DISTINCT ...) to remove duplicates caused by a join: it also merges different rows that happen to share a value, so the result is still wrong.
+    - If the right fix depends on the schema or on intent the SQL does not show, say so with a condition (for example "if amount is per order, ...").
+    - If you are not confident a fix is safe, leave `suggestion` out. A missing suggestion is better than a wrong one.
 
 6. Do not wrap your output in quotes or a code block. Return **only the raw JSON object**.
 

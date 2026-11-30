@@ -83,6 +83,7 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
         res.notice = redact.scrub(res.notice, secrets)
         for m in res.messages:
             m.text = redact.scrub(m.text, secrets)
+            m.suggestion = redact.scrub(m.suggestion, secrets)
         return res
 
     if s.mode == "llm" and not use_llm:
@@ -182,15 +183,16 @@ def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets) ->
         return Result("invalid", [Message("llm", "invalid", summary)], **base)
     msgs, kept, dropped = list(base_msgs), [f"rules:{m.rule}" for m in base_msgs], []
     llm_warn = _truthy(obj.get("warning", False))
+    suggestion = (_clean(str(obj.get("suggestion") or "")) or None) if llm_warn else None
     rec.update(verdict="warning" if llm_warn else "valid",
                warning=_clean(obj.get("warning_message") or "") if llm_warn else None,
-               summary=_clean(obj.get("summary") or ""))
+               suggestion=suggestion, summary=_clean(obj.get("summary") or ""))
     if llm_warn:
         w = obj.get("warning_message") or obj.get("summary")
         tokens = [str(f.token).lower() for f in findings if f.severity == "warning"]
         hit = next((t for t in tokens if t and len(t) > 2 and t in (w or "").lower()), None)
         if w and not hit:
-            msgs.append(Message("llm", "warning", _clean(w)))
+            msgs.append(Message("llm", "warning", _clean(w), suggestion=suggestion))
             kept.append("llm:warning")
         elif w:
             dropped.append(f"llm:warning (repeats rule finding on '{hit}')")

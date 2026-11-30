@@ -1,0 +1,21 @@
+{
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "packages": {
+    "pyspark": null,
+    "sqlglot": "30.35.0",
+    "google-adk": null,
+    "google-genai": null,
+    "python-dotenv": "1.2.4"
+  },
+  "impl": "pkg",
+  "model": "gemini-2.5-flash",
+  "runs": 3,
+  "split": "heldout3",
+  "generation_config": {
+    "temperature": 0.0,
+    "top_p": 0.9,
+    "top_k": 1,
+    "response_mime_type": "application/json"
+  }
+}

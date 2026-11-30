@@ -50,3 +50,32 @@ def test_stdin(no_litellm, monkeypatch, capsys):
 def test_auto_without_llm_prints_notice(no_litellm, tmp_path, capsys):
     assert main(["check", write(tmp_path, "q.sql", "SELECT id FROM users")]) == 0
     assert "rules-only" in capsys.readouterr().out.lower()
+
+
+def _llm_reply(fake_litellm):
+    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
+                                      "warning_message": "SUM(o.amount) after the join counts each order per item.",
+                                      "suggestion": "If amount is per order, sum orders before joining."})]
+
+
+LLM_ARGS = ["check", "--mode", "llm", "--model", "gemini/gemini-2.5-flash"]
+FANOUT = "SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id"
+
+
+def test_suggestion_printed_and_labelled(fake_litellm, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("QUERYGATE_API_KEY", "k")
+    _llm_reply(fake_litellm)
+    assert main(LLM_ARGS + [write(tmp_path, "q.sql", FANOUT)]) == 1
+    out = capsys.readouterr().out
+    assert "suggestion (unverified, check against your schema): If amount is per order" in out
+
+
+def test_no_suggestions_flag_hides_text_but_not_json(fake_litellm, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("QUERYGATE_API_KEY", "k")
+    _llm_reply(fake_litellm)
+    main(LLM_ARGS + ["--no-suggestions", write(tmp_path, "q.sql", FANOUT)])
+    assert "suggestion (unverified" not in capsys.readouterr().out
+    _llm_reply(fake_litellm)
+    main(LLM_ARGS + ["--no-suggestions", "--json", write(tmp_path, "q.sql", FANOUT)])
+    out = json.loads(capsys.readouterr().out)
+    assert out["messages"][-1]["suggestion"].startswith("If amount is per order")

@@ -80,3 +80,41 @@ def test_extract_json_variants():
     assert extract_json('Verdict: {"a": {"b": "}"}} trailing') == {"a": {"b": "}"}}
     assert extract_json("no json here") is None
     assert extract_json("") is None and extract_json("[1, 2]") is None
+
+
+def test_llm_suggestion_is_separate_field(fake_litellm):
+    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
+                                      "warning_message": "SUM(o.amount) after the join counts each order per item.",
+                                      "suggestion": "If amount is per order, sum orders before joining."})]
+    r = validate("SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id", **KW)
+    m = r.messages[-1]
+    assert r.verdict == "warning" and m.source == "llm"
+    assert m.text.startswith("SUM(o.amount)") and m.suggestion == "If amount is per order, sum orders before joining."
+    assert r.to_dict()["messages"][-1]["suggestion"] == m.suggestion
+
+
+def test_llm_warning_without_suggestion(fake_litellm):
+    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
+                                      "warning_message": "Fan-out double counts amounts."})]
+    r = validate("SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id", **KW)
+    assert r.messages[-1].suggestion is None
+
+
+def test_suggestion_ignored_without_warning(fake_litellm):
+    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "suggestion": "Use COUNT(*)."})]
+    r = validate("SELECT id FROM users", **KW)
+    assert r.verdict == "valid" and r.messages == []
+
+
+def test_rule_messages_have_no_suggestion(no_litellm):
+    r = validate("SELECT total / divisor FROM payments", mode="rules")
+    assert r.messages and all(m.suggestion is None for m in r.messages)
+
+
+def test_suggestion_is_redacted(fake_litellm):
+    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
+                                      "warning_message": "Fan-out double counts amounts.",
+                                      "suggestion": "Do not paste k-secret-123 here."})]
+    r = validate("SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id",
+                 mode="llm", model="gemini/gemini-2.5-flash", api_key="k-secret-123")
+    assert "k-secret-123" not in r.messages[-1].suggestion

@@ -16,6 +16,32 @@ Check Spark SQL **before it runs**. QueryGate combines three layers:
 Each query gets a verdict: **valid**, **warning** (it runs, but may fail or return a misleading result) or
 **invalid**. Each verdict comes with short messages that say which part of the query is affected and why.
 
+![querygate check catching a LEFT JOIN undone by WHERE and a NOT IN over a nullable subquery](https://raw.githubusercontent.com/vchaurasia95/querygate-spark-sql/master/demo/querygate-demo.gif)
+
+## Benchmark at a glance
+
+Scored against Apache Spark 4.0.1 ground truth on frozen query sets (full method, per-query results and caveats in
+[`benchmark/results/report.md`](https://github.com/vchaurasia95/querygate-spark-sql/blob/master/benchmark/results/report.md)).
+The LLM layer used gemini-2.5-flash; "plain LLM prompt" is the same model with a short generic prompt.
+
+| System | Runtime and compile errors caught (heldout2, 24 faulty) | Silent wrong answers caught for the right reason (heldout3, 36 faulty) | False alarms on correct queries (68, all splits) | Warnings on correct queries (68, all splits) | Median latency (heldout3) | Network or API key |
+|---|---|---|---|---|---|---|
+| **QueryGate, rules only** | 18 | 12 | **0** | 5 | **0.6 ms** | no |
+| **QueryGate, rules + LLM (v0.4 prompt)** | 21 | **33** | **0** | 5 | 3.2 s | yes |
+| Plain LLM prompt | 22 | **33** | 5 | 9 | 3.0 s | yes |
+| Spark `EXPLAIN` | 12 | 0 | 1 | 0 | needs Spark | no |
+| SQLFluff (all rules) | 14 | 5 | 0 | 51 | 20 ms | no |
+| sqlsure | 0 | 4 | 2 | 1 | 0.3 ms | no |
+
+- **Runtime-only faults:** 12 heldout2 queries pass Spark `EXPLAIN` and only fail during compute. The rules flag 11
+  of them, for the right reason, in under a millisecond and with no network. The plain LLM prompt also flags 11, but
+  names the right reason for 9.
+- **No false alarms:** QueryGate never called a correct query invalid on any split; the plain LLM prompt did 5 times.
+  On heldout3 the plain LLM prompt changed its verdict between runs on 5 queries, QueryGate on 1.
+- **Read with care:** QueryGate rules + LLM on dev, heldout and heldout2 is one run (three runs on heldout3). The
+  dev split was used for tuning, and heldout2 was written by the rule author before the rules existed. See the
+  report's Caveats section.
+
 ## Install
 
 ```bash
@@ -26,6 +52,27 @@ pip install "querygate-spark[llm]"   # adds the LLM reviewer (LiteLLM)
 Python 3.10+.
 
 ## Quickstart
+
+### pre-commit
+
+Add this to `.pre-commit-config.yaml` to check every staged `.sql` file before it is committed:
+
+```yaml
+repos:
+  - repo: https://github.com/vchaurasia95/querygate-spark-sql
+    rev: v0.5.0
+    hooks:
+      - id: querygate
+```
+
+The hook runs `querygate check --mode rules`: offline, deterministic, no API key. A **warning** or **invalid**
+verdict fails the commit. To add the LLM reviewer, set a model and key (environment or `.env`) and use:
+
+```yaml
+      - id: querygate
+        args: [--mode, auto]
+        additional_dependencies: [litellm]
+```
 
 ### Command line
 
@@ -56,13 +103,28 @@ from querygate_spark import validate
 sql = "SELECT total / divisor AS ratio FROM payments"
 r = validate(sql)
 r.verdict       # "warning"
-r.messages      # [Message(source="rules", severity="warning", text="'/ divisor' fails under ANSI ...")]
+r.messages      # [Message(source="rules", severity="warning", text="'/ divisor' fails under ANSI ...", ...)]
 r.stage         # "rules", "parser", "model_validator" or "error_interpreter"
 r.latency_ms    # {"parser": ..., "rules": ..., "total": ...}, plus "llm": ... only when the LLM was called
 r.to_dict()
 
 validate(sql, mode="rules")                          # never calls an LLM
 validate(sql, model="anthropic/claude-sonnet-4-5")   # any LiteLLM model string
+```
+
+### Suggested fixes
+
+LLM warnings can carry a **suggested fix** in a separate field (`Message.suggestion`, `"suggestion"` in `--json`).
+The finding says what is wrong; the suggestion is one way to fix it. QueryGate sees only the SQL text, not your
+schema or data, so a suggestion is **not verified**: check it before you apply it. The CLI labels it that way, and
+`--no-suggestions` hides it from text output (it stays in `--json`). Rule findings are deterministic and keep their
+fix inside the message text.
+
+```text
+$ querygate check --mode llm fanout.sql
+fanout.sql: WARNING  (stage: model_validator, mode: llm, model: gemini/gemini-2.5-flash)
+  - [llm] SUM(o.amount) after joining order_items adds each order's amount once per item ...
+    suggestion (unverified, check against your schema): If amount is per order, sum orders before joining ...
 ```
 
 ## Configuration
@@ -150,7 +212,7 @@ The published benchmark results ([`benchmark/results/report.md`](https://github.
 DOI above) were measured with **gemini-2.5-flash** against Apache Spark 4.0.1 ground truth. Quality varies by
 model: smaller or local models may miss more problems or produce more false warnings. The rules layer gives the
 same results with any model, or with none. The benchmark report also compares QueryGate with external
-baselines, including the same model with a plain prompt.
+baselines, including the same model with a plain prompt (summary in [Benchmark at a glance](#benchmark-at-a-glance)).
 
 ## Privacy
 
@@ -166,6 +228,7 @@ src/querygate_spark/   the library (published to PyPI)
 tests/                 unit tests (no network)
 benchmark/             queries, Spark ground truth, harness and results (not shipped in the package)
 examples/adk_agent/    the original Google ADK runtime, kept as an optional example
+demo/                  the README demo GIF, its SQL files and the scripts that record it
 ```
 
 ## Citation
