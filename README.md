@@ -60,7 +60,7 @@ Add this to `.pre-commit-config.yaml` to check every staged `.sql` file before i
 ```yaml
 repos:
   - repo: https://github.com/vchaurasia95/querygate-spark-sql
-    rev: v0.5.0
+    rev: v0.6.0
     hooks:
       - id: querygate
 ```

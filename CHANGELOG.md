@@ -2,7 +2,7 @@
 
 All notable changes to `querygate-spark`.
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-11-30)
 - **Behaviour change: suggested fixes are opt-in.** 0.5.0 showed a suggested fix by default; 0.6 does not.
   Turn them on with `--suggest`, `QUERYGATE_SUGGEST=1` or `validate(sql, suggest=True)`. `--no-suggestions` now
   turns them off even when `QUERYGATE_SUGGEST` is set. The pre-commit hook (rules mode) is not affected.
