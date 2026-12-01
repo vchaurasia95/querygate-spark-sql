@@ -1,0 +1,326 @@
+heldout3: 60 queries (36 faulty, 24 correct); records v0.6=180 v0.5b=180
+isValidSQL false: v0.6=0 v0.5b=0
+
+== 1. Detection (warning in >=2 of 3 runs) ==
+v0.5b: faulty caught 33/36; correct flagged 3/24 (any run: 3)
+v0.6: faulty caught 32/36; correct flagged 3/24 (any run: 3)
+
+Ids whose warning count differs (v0.5b -> v0.6):
+  f_count_col_amount                 faulty  v0.5b=2 v0.6=1
+  f_overflow_doubled_sum             faulty  v0.5b=0 v0.6=1
+
+== 2. Suggestions (ids where v0.6 warned in any run) ==
+
+--- c_cast_double_ratio [correct] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - CAST(score_num AS DOUBLE) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to DOUBLE. Use try_cast(score_num AS DOUBLE) if bad values should become NULL.
+    - '/ score_den' fails under ANSI (or returns NULL with ANSI off) when score_den is 0. Guard it with NULLIF(score_den, 0) or use try_divide.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- c_weighted_average [correct] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - '/ SUM ( n_amounts )' fails under ANSI (or returns NULL with ANSI off) when SUM ( n_amounts ) is 0. Guard it with NULLIF(SUM ( n_amounts ), 0) or use try_divide.
+  run 1 suggestions: none
+  run 2 suggestions:
+    - Use try_divide to safely handle cases where the denominator SUM(n_amounts) might be zero.
+  run 3 suggestions: none
+
+--- c_widened_increment [correct] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - CAST(counter AS BIGINT) fails at runtime under ANSI (or returns NULL with ANSI off) for any value that cannot be converted to BIGINT. Use try_cast(counter AS BIGINT) if bad values should become NULL.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_and_or_customers [faulty] warned in 3/3 runs
+  run-1 LLM warning: The WHERE clause mixes AND and OR without parentheses, so the AND condition (status = 'shipped') only applies to customer_id = 1, not to customer_id = 2. This means orders for customer_id = 2 will be included regardless of their status.
+  run 1 suggestions:
+    - Add parentheses around the OR conditions to ensure the AND condition applies to both customer IDs, like `status = 'shipped' AND (customer_id = 1 OR customer_id = 2)`.
+  run 2 suggestions:
+    - Add parentheses around the OR conditions to ensure the AND condition applies to both customer IDs, like `status = 'shipped' AND (customer_id = 1 OR customer_id = 2)`.
+  run 3 suggestions:
+    - Add parentheses around the OR conditions to ensure the AND condition applies to both customer IDs, like `status = 'shipped' AND (customer_id = 1 OR customer_id = 2)`.
+
+--- f_and_or_regions [faulty] warned in 3/3 runs
+  run-1 LLM warning: AND and OR are mixed without parentheses in the WHERE clause, which can lead to unexpected results due to operator precedence. The condition `tier = 'gold' AND region = 'EU' OR region = 'US'` is evaluated as `(tier = 'gold' AND region = 'EU') OR region = 'US'`, which might not match the implied intent of selecting 'gold' customers from either 'EU' or 'US'.
+  run 1 suggestions:
+    - Add parentheses around the OR conditions to ensure `region = 'EU' OR region = 'US'` is evaluated as a single unit before being combined with `tier = 'gold'`.
+  run 2 suggestions:
+    - Add parentheses around the OR conditions to ensure the 'tier = 'gold'' filter applies to both regions, like 'tier = 'gold' AND (region = 'EU' OR region = 'US')'.
+  run 3 suggestions:
+    - Add parentheses around the OR conditions to ensure `region = 'EU' OR region = 'US'` is evaluated as a single unit before being combined with `tier = 'gold'`.
+
+--- f_avg_of_avgs_amount [faulty] warned in 3/3 runs
+  run-1 LLM warning: The query calculates an average of per-customer average order amounts, which is not the true overall average order amount if customers have different numbers of orders.
+  run 1 suggestions:
+    - To calculate the true overall average order amount, sum all 'amount' values and divide by the count of all 'amount' values directly from the 'orders' table.
+  run 2 suggestions:
+    - To calculate the true overall average order amount, sum all order amounts and divide by the total count of orders directly from the orders table.
+  run 3 suggestions:
+    - To calculate the true overall average order amount, sum all order amounts and divide by the total count of orders directly from the orders table.
+
+--- f_avg_of_avgs_qty [faulty] warned in 3/3 runs
+  run-1 LLM warning: The query computes an average of per-order averages, which is not the same as the overall average quantity per line item if orders have different numbers of items.
+  run 1 suggestions:
+    - To compute the overall average quantity per line item, calculate AVG(qty) directly from the order_items table.
+  run 2 suggestions:
+    - To compute the overall average quantity of all items, calculate SUM(qty) divided by COUNT(qty) directly from the order_items table.
+  run 3 suggestions:
+    - To compute the overall average quantity of all items, calculate the sum of all quantities divided by the count of all quantities directly from the order_items table.
+
+--- f_between_july [faulty] warned in 3/3 runs
+  run-1 LLM warning: Date ranges on timestamps that drop part of a day: BETWEEN with a date-only upper bound on a timestamp column excludes the rest of the last day.
+  run 1 suggestions:
+    - Use a half-open range for the timestamp column, such as order_ts >= '2025-07-01' AND order_ts < '2025-08-01', to include all times on the last day.
+  run 2 suggestions:
+    - Use a half-open range for the timestamp column, such as order_ts >= '2025-07-01' AND order_ts < '2025-08-01', to include all times on the last day.
+  run 3 suggestions:
+    - Use a half-open range for the timestamp column, such as order_ts >= '2025-07-01' AND order_ts < '2025-08-01', to include all times on the last day.
+
+--- f_between_single_day [faulty] warned in 3/3 runs
+  run-1 LLM warning: Date ranges on timestamps that drop part of a day: BETWEEN with a date-only upper bound on a timestamp column will only include the very start of the day, not the entire day. The alias 'events_on_2025_07_01' implies counting all events on that day.
+  run 1 suggestions:
+    - Use a half-open range for the timestamp column, such as event_ts >= '2025-07-01' AND event_ts < '2025-07-02', to include all events on the specified day.
+  run 2 suggestions:
+    - Use a half-open range for the timestamp column, such as `event_ts >= '2025-07-01' AND event_ts < '2025-07-02'`, to include all events on the specified day.
+  run 3 suggestions:
+    - Use a half-open range for the timestamp column, such as event_ts >= '2025-07-01' AND event_ts < '2025-07-02', to include all events on the specified day.
+
+--- f_comma_join_names [faulty] warned in 3/3 runs
+  run-1 LLM warning: The query uses a comma join (Cartesian product) between 'orders' and 'customers' without an explicit join condition, which will combine every order with every customer. This is usually not the intended behavior for matching orders to their customers.
+  run 1 suggestions:
+    - Add an explicit JOIN ... ON clause with a condition that matches orders to customers, such as `o.customer_id = c.customer_id`.
+  run 2 suggestions:
+    - If orders are linked to customers by a customer ID, use an explicit JOIN ... ON o.customer_id = c.customer_id to match orders to their respective customers.
+  run 3 suggestions:
+    - If orders are linked to customers by a customer ID, use an explicit JOIN ... ON o.customer_id = c.customer_id to match orders to their respective customers.
+
+--- f_comma_join_revenue [faulty] warned in 3/3 runs
+  run-1 LLM warning: The comma-separated tables `order_items oi, products p` create a cross join. This will cause `SUM(oi.qty * oi.unit_price)` to be inflated because each order item is combined with every product, not just its matching product, leading to an incorrect `revenue_by_category`.
+  run 1 suggestions:
+    - Add an explicit JOIN ... ON clause between `order_items` and `products` using `oi.product_id = p.id` to correctly link order items to their products.
+  run 2 suggestions:
+    - Replace the comma join with an explicit JOIN ... ON clause that links `order_items` to `products` using their common product identifier.
+  run 3 suggestions:
+    - Add an explicit JOIN ... ON clause between `order_items` and `products` using `oi.product_id = p.id` to correctly link order items to their products.
+
+--- f_count_col_amount [faulty] warned in 1/3 runs
+  run-1 warning: (run 1 did not warn)
+  run 1 suggestions (no warning): none
+  run 2 suggestions (no warning): none
+  run 3 suggestions:
+    - To count all orders, including those with a NULL amount, use COUNT(*) instead of COUNT(amount).
+
+--- f_count_col_coupon_total [faulty] warned in 3/3 runs
+  run-1 LLM warning: COUNT(coupon) skips NULL values in the 'coupon' column, so 'total_orders' will only count orders that have a coupon, not all orders.
+  run 1 suggestions:
+    - To count all orders, including those without a coupon, use COUNT(*) instead of COUNT(coupon).
+  run 2 suggestions:
+    - To count all orders, use COUNT(*) instead of COUNT(coupon).
+  run 3 suggestions:
+    - To count all orders, use COUNT(*) instead of COUNT(coupon).
+
+--- f_count_col_region_total [faulty] warned in 3/3 runs
+  run-1 LLM warning: COUNT(region) counts only non-NULL values in the region column; if region can be NULL, this will not count all customers.
+  run 1 suggestions:
+    - To count all customers regardless of whether their region is NULL, use COUNT(*) instead of COUNT(region).
+  run 2 suggestions:
+    - To count all customers, including those with a NULL region, use COUNT(*) instead of COUNT(region).
+  run 3 suggestions:
+    - To count all customers, use COUNT(*) instead of COUNT(region).
+
+--- f_distinct_masks_count [faulty] warned in 3/3 runs
+  run-1 LLM warning: The alias paid_order_count suggests counting orders, but COUNT(DISTINCT o.amount) counts the number of unique order amounts, not the number of unique orders. If two different orders have the same amount, they would only contribute one to this count.
+  run 1 suggestions:
+    - To count unique orders, use COUNT(DISTINCT o.order_id) instead of COUNT(DISTINCT o.amount).
+  run 2 suggestions:
+    - To count the number of unique orders, use COUNT(DISTINCT o.order_id) instead of COUNT(DISTINCT o.amount).
+  run 3 suggestions:
+    - To count unique orders, use COUNT(DISTINCT o.order_id) instead of COUNT(DISTINCT o.amount).
+
+--- f_distinct_masks_sum [faulty] warned in 3/3 runs
+  run-1 LLM warning: The SUM(DISTINCT o.amount) aggregates the distinct values of o.amount after joining payments. If an order has multiple payments, this join duplicates o.amount, and SUM(DISTINCT o.amount) will sum only the unique *values* of o.amount across all joined rows for a region, which may not represent the total sum of all order amounts.
+  run 1 suggestions:
+    - To correctly sum order amounts, sum o.amount from the orders table and use EXISTS to filter for orders that have payments.
+  run 2 suggestions:
+    - To correctly sum order amounts, sum o.amount from the orders table and use EXISTS to filter for orders that have payments.
+  run 3 suggestions:
+    - To correctly sum `o.amount` for each order, replace the `payments` join with a `WHERE EXISTS` clause to filter for orders that have payments, and remove `DISTINCT` from `SUM(o.amount)`.
+
+--- f_element_at_third [faulty] warned in 3/3 runs
+  run-1 LLM warning: element_at(tags, 3) will return NULL if the 'tags' array has fewer than 3 elements, which might not be the intended behavior.
+  run 1 suggestions:
+    - Use `try_element_at(tags, 3)` to explicitly handle cases where the array index is out of bounds by returning NULL.
+  run 2 suggestions:
+    - Use a CASE expression to check if `size(tags) >= 3` and provide an alternative value if the array has fewer than 3 elements.
+  run 3 suggestions:
+    - Use `try_element_at(tags, 3)` to explicitly handle cases where the array index is out of bounds by returning NULL.
+
+--- f_eq_null_coupon [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - 'coupon = NULL' compares with NULL using =, which is never true, so the condition filters out every row. Use IS NULL / IS NOT NULL.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_eq_null_region_count [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - 'region = NULL' compares with NULL using =, which is never true, so the condition filters out every row. Use IS NULL / IS NOT NULL.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_fanout_items_sum [faulty] warned in 3/3 runs
+  run-1 LLM warning: The SUM(o.amount) may be inflated due to fan-out if an order has multiple items, as o.amount from the orders table is duplicated for each joined order_item.
+  run 1 suggestions:
+    - Sum o.amount from the orders table directly, using EXISTS to filter for orders that have items.
+  run 2 suggestions:
+    - To prevent `o.amount` from being summed multiple times, aggregate `o.amount` from the `orders` table and use `EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.order_id)` to filter for orders that have items.
+  run 3 suggestions:
+    - Use EXISTS with a subquery on `order_items` to filter orders that have items, then sum `o.amount` from the `orders` table.
+
+--- f_fanout_order_count [faulty] warned in 3/3 runs
+  run-1 LLM warning: COUNT(o.order_id) after joining order_items counts one row per order item, so an order with several items is counted several times; order_count needs COUNT(DISTINCT o.order_id).
+  run 1 suggestions:
+    - To count orders correctly, remove the join to `order_items` since no columns from it are used in the query.
+  run 2 suggestions:
+    - Use EXISTS with order_items to filter for orders that have at least one item, instead of joining it directly.
+  run 3 suggestions:
+    - Use EXISTS with order_items to filter for orders that have at least one item, instead of joining it directly.
+
+--- f_fanout_payments_sum [faulty] warned in 3/3 runs
+  run-1 LLM warning: SUM(o.amount) after joining payments will sum the order amount once for each payment, leading to an inflated total if an order has multiple payments.
+  run 1 suggestions:
+    - To sum each order amount once, aggregate the payments table by order_id in a subquery to get distinct order IDs before joining it to orders.
+  run 2 suggestions:
+    - To sum each order amount once, aggregate the payments table by order_id in a subquery to get distinct order IDs before joining it to orders.
+  run 3 suggestions:
+    - To avoid summing the order amount multiple times, sum `o.amount` directly from the `orders` table, filtering for orders that have at least one payment using `EXISTS`.
+
+--- f_int_div_avg [faulty] warned in 3/3 runs
+  run-1 LLM warning: The alias avg_qty_per_line implies a precise average, but DIV performs integer division, which truncates any fractional part.
+  run 1 suggestions:
+    - Use `/` instead of `DIV` for the division to get a precise average.
+  run 2 suggestions:
+    - Use `/` instead of `DIV` for the division to get a precise average.
+  run 3 suggestions:
+    - Use the `/` operator instead of `DIV` for floating-point division.
+
+--- f_int_div_ratio [faulty] warned in 3/3 runs
+  run-1 LLM warning: Integer division (DIV) is used for score_ratio, which may lose precision if a true ratio is intended.
+  run 1 suggestions:
+    - Cast `score_num` to DOUBLE or DECIMAL before dividing by `score_den` to ensure floating-point division and preserve precision.
+  run 2 suggestions:
+    - Cast one of the operands to DOUBLE or DECIMAL before dividing to ensure a floating-point result.
+  run 3 suggestions:
+    - Cast one of the operands to DOUBLE or DECIMAL before dividing to ensure a floating-point result.
+
+--- f_last_tag_off_by_one [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - Indexing with [size ( tags )] fails under ANSI (or returns NULL with ANSI off) when the index is outside the array. Use try_element_at (1-based) if an out-of-range index should return NULL.
+  run 1 suggestions: none
+  run 2 suggestions:
+    - To safely retrieve the last element and handle potentially empty arrays, use `CASE WHEN size(tags) > 0 THEN element_at(tags, -1) END`.
+  run 3 suggestions: none
+
+--- f_left_join_where_method [faulty] warned in 3/3 runs
+  run-1 LLM warning: The WHERE clause filters on the right-hand table (payments) of a LEFT JOIN, which effectively turns it into an INNER JOIN, potentially excluding orders that have no 'card' payments or no payments at all.
+  run 1 suggestions:
+    - Move the filter on the right-hand table (p.method = 'card') from the WHERE clause into the LEFT JOIN's ON clause.
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_left_join_where_status [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - The WHERE condition on o.status removes the NULL rows that the LEFT JOIN adds for unmatched rows, so the LEFT JOIN acts like an INNER JOIN. Move the condition into the ON clause if unmatched rows should stay.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_limit_cheapest_product [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - LIMIT without ORDER BY returns an arbitrary set of rows, not the top or first rows by any column. Add ORDER BY if a ranking is intended.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_limit_top2_orders [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - LIMIT without ORDER BY returns an arbitrary set of rows, not the top or first rows by any column. Add ORDER BY if a ranking is intended.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_neq_null_coupon_count [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - 'coupon <> NULL' compares with NULL using <>, which is never true, so the condition filters out every row. Use IS NULL / IS NOT NULL.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_not_in_orders [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - NOT IN (subquery) returns no rows at all if the subquery returns any NULL. Use NOT EXISTS, or filter NULLs out inside the subquery.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_not_in_payments [faulty] warned in 3/3 runs
+  run-1: no LLM warning (rule-only); all warnings:
+    - NOT IN (subquery) returns no rows at all if the subquery returns any NULL. Use NOT EXISTS, or filter NULLs out inside the subquery.
+  run 1 suggestions: none
+  run 2 suggestions: none
+  run 3 suggestions: none
+
+--- f_overflow_doubled_sum [faulty] warned in 1/3 runs
+  run-1 warning: (run 1 did not warn)
+  run 1 suggestions (no warning): none
+  run 2 suggestions:
+    - Cast `counter` to BIGINT before multiplying to prevent potential overflow.
+  run 3 suggestions (no warning): none
+
+--- f_self_join_customer_pairs [faulty] warned in 3/3 runs
+  run-1 LLM warning: The self-join condition `a.region = b.region` will pair each customer with themselves and list every pair of distinct customers twice (e.g., (A, B) and (B, A)).
+  run 1 suggestions:
+    - Add an inequality condition `a.customer_id < b.customer_id` to the join clause to ensure each pair is listed once and customers are not paired with themselves.
+  run 2 suggestions:
+    - Add an inequality condition `a.customer_id < b.customer_id` to the join clause to ensure each pair is listed once and customers are not paired with themselves.
+  run 3 suggestions:
+    - Add an inequality condition such as `a.customer_id < b.customer_id` to the join clause to avoid self-pairs and duplicate pairs.
+
+--- f_self_join_product_pairs [faulty] warned in 3/3 runs
+  run-1 LLM warning: The self-join for product pairs with only an equality condition on category will include each product paired with itself and list every pair twice (e.g., (P1, P2) and (P2, P1)); add a condition like `a.name < b.name` to the ON clause for distinct, non-self pairs.
+  run 1 suggestions:
+    - Add an inequality condition such as `a.name < b.name` to the ON clause to ensure each pair is listed only once and products are not paired with themselves.
+  run 2 suggestions:
+    - Add an inequality condition such as `a.name < b.name` to the self-join's ON clause to ensure each pair is listed only once and products are not paired with themselves.
+  run 3 suggestions:
+    - Add an inequality condition like `a.name < b.name` to the join clause to ensure each pair is listed once and products are not paired with themselves.
+
+--- f_sort_lowest_price_desc [faulty] warned in 3/3 runs
+  run-1 LLM warning: The alias 'lowest_priced_product' contradicts the ORDER BY list_price DESC LIMIT 1 clause, which will return the highest-priced product.
+  run 1 suggestions:
+    - To return the lowest-priced product as implied by the alias, change the sort order to `ORDER BY list_price ASC`.
+  run 2 suggestions:
+    - To return the lowest-priced product, order by list_price in ascending order before applying the LIMIT clause.
+  run 3 suggestions:
+    - To find the lowest priced product, order by list_price in ascending order before applying the LIMIT clause.
+
+--- f_through_june_30 [faulty] warned in 3/3 runs
+  run-1 LLM warning: The WHERE condition `order_ts < '2025-06-30'` excludes all orders on June 30, 2025, which contradicts the alias `orders_through_june_30` that implies inclusion of that day.
+  run 1 suggestions:
+    - To include all orders on June 30, 2025, change the condition to `order_ts < '2025-07-01'`.
+  run 2 suggestions:
+    - To include all orders on June 30, 2025, change the condition to `order_ts < '2025-07-01'`.
+  run 3 suggestions:
+    - To include orders from June 30, 2025, change the condition to `order_ts < '2025-07-01'`.
+
+Warned records: 107; with empty suggestions: 36
+  of which rule-only warnings (no LLM warning text): 36
+
+== 3. Latency (records where suggest is not null) ==
+n=71
+  llm: median=3903 ms  max=15720 ms
+  suggest: median=1782 ms  max=27343 ms

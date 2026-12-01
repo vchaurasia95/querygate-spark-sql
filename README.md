@@ -110,22 +110,30 @@ r.to_dict()
 
 validate(sql, mode="rules")                          # never calls an LLM
 validate(sql, model="anthropic/claude-sonnet-4-5")   # any LiteLLM model string
+validate(sql, suggest=True)                          # also ask for a suggested fix (see below)
 ```
 
-### Suggested fixes
+### Suggested fixes (opt-in)
 
-LLM warnings can carry a **suggested fix** in a separate field (`Message.suggestion`, `"suggestion"` in `--json`).
-The finding says what is wrong; the suggestion is one way to fix it. QueryGate sees only the SQL text, not your
-schema or data, so a suggestion is **not verified**: check it before you apply it. The CLI labels it that way, and
-`--no-suggestions` hides it from text output (it stays in `--json`). Rule findings are deterministic and keep their
-fix inside the message text.
+QueryGate's job is to find the problem. A suggested fix is optional and **off by default**. Turn it on with
+`--suggest`, `QUERYGATE_SUGGEST=1` or `validate(sql, suggest=True)`. When the LLM raises a warning, QueryGate then
+makes **one more LLM call**, with a separate prompt that only writes fixes, and puts the answer in its own field
+(`Message.suggestion`, `"suggestion"` in `--json`). The suggestion never changes the verdict, and the detection
+prompt is the same with suggestions on or off.
+
+QueryGate sees only the SQL text, not your schema or data, so a suggestion is **not verified**: check it before
+you apply it. The CLI labels it that way. When the model is not confident of a safe fix, it leaves the suggestion
+out. Rule findings are deterministic and keep their fix inside the message text.
 
 ```text
-$ querygate check --mode llm fanout.sql
+$ querygate check --mode llm --suggest fanout.sql
 fanout.sql: WARNING  (stage: model_validator, mode: llm, model: gemini/gemini-2.5-flash)
   - [llm] SUM(o.amount) after joining order_items adds each order's amount once per item ...
-    suggestion (unverified, check against your schema): If amount is per order, sum orders before joining ...
+    suggestion (unverified, check against your schema): If amount is stored once per order, sum it from orders ...
 ```
+
+Changed in 0.6: 0.5.0 showed suggestions by default, from the same call that does detection. `--no-suggestions` now
+turns suggestions off even when `QUERYGATE_SUGGEST` is set.
 
 ## Configuration
 
@@ -138,6 +146,7 @@ Keyword arguments to `validate()` and CLI flags override environment variables.
 | `QUERYGATE_API_KEY` | | API key passed to LiteLLM (overrides provider variables) |
 | `QUERYGATE_API_BASE` | `--api-base` | Base URL for self-hosted or Ollama endpoints |
 | `QUERYGATE_TIMEOUT` | `--timeout` | LLM request timeout in seconds (default 60) |
+| `QUERYGATE_SUGGEST` | `--suggest` / `--no-suggestions` | `1` / `true` / `yes`: when the LLM raises a warning, make one more call for a suggested fix. Default off |
 | `QUERYGATE_ENV_FILE` | `--env-file` | Explicit `.env` file to load (default: `./.env` if present) |
 | `QUERYGATE_DOTENV` | | Set to `0` / `false` / `no` to disable `.env` loading |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, ... | | Provider keys, read by LiteLLM from its standard variables |

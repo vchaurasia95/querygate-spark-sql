@@ -8,8 +8,14 @@ benchmarked ADK pipeline (v0.4), without ADK.
   model's own warning are merged (the model's is dropped if it repeats a rule
   finding). In rules mode, rule warnings alone decide warning vs valid.
 
+Suggested fixes (opt-in, 0.6): with suggest=True (or QUERYGATE_SUGGEST=1), a
+warning from the model validator triggers a second, separate LLM call with the
+fix-suggester prompt. Its answer goes in Message.suggestion and never changes
+the verdict. The model validator prompt is unchanged; any "suggestion" it
+returns is ignored.
+
 Every Result carries a `trace`: one record per stage (config, input, parser,
-rules, llm, merge, final) with timings and decisions, never secret values.
+rules, llm, suggest, merge, final) with timings and decisions, never secret values.
 `querygate check -v` prints it. Known secret values are scrubbed from the trace,
 the raw LLM response and the messages (see redact.py).
 """
@@ -22,7 +28,8 @@ from . import llm, redact, rules
 from .config import Settings, key_source, llm_available, resolve, safe_url
 from .parser import validate_sql_syntax
 from .prompts import (ERROR_INTERPRETER_DESCRIPTION, ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_PROMPT,
-                      MODEL_VALIDATOR_DESCRIPTION, MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_PROMPT, identity, render)
+                      FIX_SUGGESTER_PROMPT, MODEL_VALIDATOR_DESCRIPTION, MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_PROMPT,
+                      identity, render)
 from .result import EXIT_CODES, Message, Result
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -41,15 +48,18 @@ def _system(prompt: str, state: dict, name: str, description: str) -> str:
     return render(prompt, state) + "\n\n" + identity(name, description)
 
 
-def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, timeout=None) -> Result:
+def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, timeout=None, suggest=None) -> Result:
     """Validate one Spark SQL query and return a Result.
 
     mode: "auto" (default; LLM if a model and key are available, else rules-only),
           "rules" (no network), or "llm" (require the LLM; errors if unavailable).
+    suggest: True asks the LLM for a suggested fix when it raises a warning (one extra
+          call per LLM warning; default False, env QUERYGATE_SUGGEST). The fix is in
+          Message.suggestion, is not checked against any schema, and never changes the verdict.
     Other settings fall back to QUERYGATE_* environment variables (see config.py).
     The returned Result.trace lists what each stage did (see module docstring).
     """
-    s: Settings = resolve(model, mode, api_key, api_base, timeout)
+    s: Settings = resolve(model, mode, api_key, api_base, timeout, suggest=suggest)
     from .dotenv import last_load
     trace, lat, notice = [], {}, None
 
@@ -68,7 +78,10 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
                   "env_file_status": last_load.get("status"), "env_keys_loaded": list(last_load.get("keys") or []),
                   "mode_requested": s.mode, "mode_used": "llm" if use_llm else "rules", "mode_reason": reason,
                   "model": s.model, "api_key_found": bool(src), "api_key_source": src,
-                  "api_base": safe_url(s.api_base), "timeout_s": s.timeout})
+                  "api_base": safe_url(s.api_base), "timeout_s": s.timeout,
+                  "suggest": s.suggest and use_llm,
+                  "suggest_reason": ("requested" if use_llm else "requested, but needs the LLM") if s.suggest
+                  else "off (default; enable with suggest=True or QUERYGATE_SUGGEST=1)"})
     secrets = redact.collect(s.api_key or api_key)
 
     def finish(res: Result) -> Result:
@@ -183,21 +196,50 @@ def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets) ->
         return Result("invalid", [Message("llm", "invalid", summary)], **base)
     msgs, kept, dropped = list(base_msgs), [f"rules:{m.rule}" for m in base_msgs], []
     llm_warn = _truthy(obj.get("warning", False))
-    suggestion = (_clean(str(obj.get("suggestion") or "")) or None) if llm_warn else None
+    # any "suggestion" from the detection call is ignored: fixes come only from the separate, opt-in call
     rec.update(verdict="warning" if llm_warn else "valid",
                warning=_clean(obj.get("warning_message") or "") if llm_warn else None,
-               suggestion=suggestion, summary=_clean(obj.get("summary") or ""))
+               summary=_clean(obj.get("summary") or ""))
+    llm_msg = None
     if llm_warn:
         w = obj.get("warning_message") or obj.get("summary")
         tokens = [str(f.token).lower() for f in findings if f.severity == "warning"]
         hit = next((t for t in tokens if t and len(t) > 2 and t in (w or "").lower()), None)
         if w and not hit:
-            msgs.append(Message("llm", "warning", _clean(w), suggestion=suggestion))
+            llm_msg = Message("llm", "warning", _clean(w))
+            msgs.append(llm_msg)
             kept.append("llm:warning")
         elif w:
             dropped.append(f"llm:warning (repeats rule finding on '{hit}')")
+    notice = None
+    if llm_msg is not None and s.suggest:
+        llm_msg.suggestion, notice = _suggest(s, sql, llm_msg.text, trace, lat)
+    elif s.suggest:
+        trace.append({"stage": "suggest", "skipped": "no LLM warning to fix"})
     trace.append({"stage": "merge", "kept": kept, "dropped": dropped})
-    return Result("warning" if msgs else "valid", msgs, **base)
+    return Result("warning" if msgs else "valid", msgs, **base, notice=notice)
+
+
+def _suggest(s: Settings, sql: str, warning: str, trace, lat):
+    """Second, optional LLM call: a suggested fix for one LLM warning.
+    Returns (suggestion or None, notice or None). Never raises, never changes the verdict."""
+    rec = {"stage": "suggest", "prompt": "fix suggester", "model": s.model}
+    trace.append(rec)
+    t1 = time.perf_counter()
+    try:
+        out = llm.complete_ex(FIX_SUGGESTER_PROMPT, f"SQL:\n{sql}\n\nWarning:\n{warning}", s)
+    except Exception as e:
+        lat["suggest"] = (time.perf_counter() - t1) * 1000
+        rec.update(ms=round(lat["suggest"], 1), error=f"{type(e).__name__}: {str(e)[:300]}")
+        return None, f"Suggested-fix call failed, no suggestion shown: {type(e).__name__}"
+    lat["suggest"] = (time.perf_counter() - t1) * 1000
+    obj, how = llm.extract_json_info(out["text"])
+    value = (obj or {}).get("suggestion")
+    text = _clean(value) if isinstance(value, str) else ""
+    suggestion = text if text and text.lower() not in ("null", "none") else None
+    rec.update(ms=round(lat["suggest"], 1), usage=out.get("usage"), response_format=out.get("response_format"),
+               json_parse=how or "failed", suggestion=suggestion, raw=out["text"])
+    return suggestion, None
 
 
 def _llm_failed(s: Settings, exc: Exception, fallback: Result) -> Result:

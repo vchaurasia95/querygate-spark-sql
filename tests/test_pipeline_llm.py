@@ -82,39 +82,101 @@ def test_extract_json_variants():
     assert extract_json("") is None and extract_json("[1, 2]") is None
 
 
-def test_llm_suggestion_is_separate_field(fake_litellm):
-    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
-                                      "warning_message": "SUM(o.amount) after the join counts each order per item.",
-                                      "suggestion": "If amount is per order, sum orders before joining."})]
-    r = validate("SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id", **KW)
+FANOUT_SQL = "SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id"
+WARN = json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
+                   "warning_message": "SUM(o.amount) after the join counts each order per item.",
+                   "suggestion": "Use SUM(DISTINCT o.amount)."})   # from the detection call: always ignored
+FIX = json.dumps({"suggestion": "If amount is per order, sum o.amount from orders without the join."})
+
+
+def test_suggestions_off_by_default_one_call(fake_litellm):
+    fake_litellm.queue = [WARN]
+    r = validate(FANOUT_SQL, **KW)
     m = r.messages[-1]
-    assert r.verdict == "warning" and m.source == "llm"
-    assert m.text.startswith("SUM(o.amount)") and m.suggestion == "If amount is per order, sum orders before joining."
+    assert r.verdict == "warning" and m.source == "llm" and m.suggestion is None
+    assert len(fake_litellm.calls) == 1                      # no second call
+    assert not any(t["stage"] == "suggest" for t in r.trace)
+
+
+def test_detection_call_suggestion_is_ignored(fake_litellm):
+    fake_litellm.queue = [WARN, json.dumps({"suggestion": None})]
+    r = validate(FANOUT_SQL, suggest=True, **KW)
+    assert r.messages[-1].suggestion is None                 # SUM(DISTINCT ...) from the detector never shows
+
+
+def test_suggest_makes_second_call_with_sql_and_warning(fake_litellm):
+    fake_litellm.queue = [WARN, FIX]
+    r = validate(FANOUT_SQL, suggest=True, **KW)
+    m = r.messages[-1]
+    assert r.verdict == "warning" and m.suggestion == "If amount is per order, sum o.amount from orders without the join."
     assert r.to_dict()["messages"][-1]["suggestion"] == m.suggestion
+    assert len(fake_litellm.calls) == 2
+    system, user = (x["content"] for x in fake_litellm.calls[1]["messages"])
+    assert "suggest a fix" in system and "NEVER suggest DISTINCT" in system
+    assert FANOUT_SQL in user and "counts each order per item" in user
+    assert "suggest" in r.latency_ms
+    rec = next(t for t in r.trace if t["stage"] == "suggest")
+    assert rec["suggestion"] == m.suggestion
 
 
-def test_llm_warning_without_suggestion(fake_litellm):
+def test_detection_prompt_unchanged_by_suggest(fake_litellm):
+    fake_litellm.queue = [WARN, FIX]
+    validate(FANOUT_SQL, suggest=True, **KW)
+    with_suggest = fake_litellm.calls[0]["messages"]
+    fake_litellm.calls.clear()
+    fake_litellm.queue = [WARN]
+    validate(FANOUT_SQL, **KW)
+    assert fake_litellm.calls[0]["messages"] == with_suggest
+
+
+def test_suggest_env_var(fake_litellm, monkeypatch):
+    monkeypatch.setenv("QUERYGATE_SUGGEST", "1")
+    fake_litellm.queue = [WARN, FIX]
+    assert validate(FANOUT_SQL, **KW).messages[-1].suggestion.startswith("If amount is per order")
+    fake_litellm.queue = [WARN]
+    assert validate(FANOUT_SQL, suggest=False, **KW).messages[-1].suggestion is None   # kwarg wins
+
+
+def test_suggest_null_or_bad_json_gives_no_suggestion(fake_litellm):
+    for reply in ('{"suggestion": null}', '{"suggestion": "null"}', "not json"):
+        fake_litellm.queue = [WARN, reply]
+        r = validate(FANOUT_SQL, suggest=True, **KW)
+        assert r.verdict == "warning" and r.messages[-1].suggestion is None
+
+
+def test_suggest_call_failure_keeps_verdict(fake_litellm):
+    fake_litellm.queue = [WARN, ConnectionError("network down")]
+    r = validate(FANOUT_SQL, suggest=True, **KW)
+    assert r.verdict == "warning" and r.messages[-1].suggestion is None
+    assert "Suggested-fix call failed" in r.notice
+
+
+def test_no_suggest_call_without_llm_warning(fake_litellm):
+    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok"})]
+    r = validate("SELECT id FROM users", suggest=True, **KW)
+    assert r.verdict == "valid" and len(fake_litellm.calls) == 1
+    fake_litellm.calls.clear()
+    fake_litellm.queue = [json.dumps({"isValidSQL": False, "summary": "Bad."})]
+    validate("SELECT id FROM users", suggest=True, **KW)
+    assert len(fake_litellm.calls) == 1
+
+
+def test_no_suggest_call_when_llm_warning_repeats_rule(fake_litellm):
     fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
-                                      "warning_message": "Fan-out double counts amounts."})]
-    r = validate("SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id", **KW)
-    assert r.messages[-1].suggestion is None
-
-
-def test_suggestion_ignored_without_warning(fake_litellm):
-    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "suggestion": "Use COUNT(*)."})]
-    r = validate("SELECT id FROM users", **KW)
-    assert r.verdict == "valid" and r.messages == []
+                                      "warning_message": "Division by divisor may be zero."})]
+    r = validate("SELECT total / divisor FROM payments", suggest=True, **KW)
+    assert [m.source for m in r.messages] == ["rules"] and len(fake_litellm.calls) == 1
 
 
 def test_rule_messages_have_no_suggestion(no_litellm):
-    r = validate("SELECT total / divisor FROM payments", mode="rules")
+    r = validate("SELECT total / divisor FROM payments", mode="rules", suggest=True)
     assert r.messages and all(m.suggestion is None for m in r.messages)
+    cfg = r.trace[0]
+    assert cfg["suggest"] is False and "needs the LLM" in cfg["suggest_reason"]
 
 
 def test_suggestion_is_redacted(fake_litellm):
-    fake_litellm.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True,
-                                      "warning_message": "Fan-out double counts amounts.",
-                                      "suggestion": "Do not paste k-secret-123 here."})]
-    r = validate("SELECT SUM(o.amount) FROM orders o JOIN items i ON i.oid = o.id",
-                 mode="llm", model="gemini/gemini-2.5-flash", api_key="k-secret-123")
-    assert "k-secret-123" not in r.messages[-1].suggestion
+    fake_litellm.queue = [WARN, json.dumps({"suggestion": "Do not paste k-secret-123 here."})]
+    r = validate(FANOUT_SQL, mode="llm", model="gemini/gemini-2.5-flash", api_key="k-secret-123", suggest=True)
+    assert r.messages[-1].suggestion and "k-secret-123" not in r.messages[-1].suggestion
+    assert "k-secret-123" not in json.dumps(r.trace)

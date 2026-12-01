@@ -1,11 +1,13 @@
-"""The two QueryGate prompts, byte-identical to the benchmarked ADK version,
-plus an ADK-compatible renderer for their `{name}` placeholders."""
+"""The QueryGate prompts: the model validator and error interpreter (byte-identical
+to the benchmarked versions), the optional fix suggester (0.6), and an
+ADK-compatible renderer for their `{name}` placeholders."""
 import re
 
 from .error_interpreter import ERROR_INTERPRETER_PROMPT
+from .fix_suggester import FIX_SUGGESTER_PROMPT
 from .model_validator import MODEL_VALIDATOR_PROMPT
 
-__all__ = ["MODEL_VALIDATOR_PROMPT", "ERROR_INTERPRETER_PROMPT", "render",
+__all__ = ["MODEL_VALIDATOR_PROMPT", "ERROR_INTERPRETER_PROMPT", "FIX_SUGGESTER_PROMPT", "render",
            "MODEL_VALIDATOR_DESCRIPTION", "ERROR_INTERPRETER_DESCRIPTION", "identity"]
 
 # Agent descriptions used by the benchmarked ADK agents (ADK prepends an

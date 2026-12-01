@@ -5,7 +5,7 @@
     result.verdict      # "invalid"
     result.messages     # [Message(source="rules", ...)]
 """
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 from .core import validate  # noqa: E402
 from .result import Message, Result  # noqa: E402

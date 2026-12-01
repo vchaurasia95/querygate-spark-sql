@@ -42,7 +42,7 @@ Type "querygate check --mode rules fanout.sql"
 Enter
 Sleep 2s
 
-Type "querygate check --mode llm fanout.sql"
+Type "querygate check --mode llm --suggest fanout.sql"
 Enter
 Wait+Screen@15s /mode: llm/
 Sleep 4s
