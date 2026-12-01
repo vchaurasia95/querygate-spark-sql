@@ -13,6 +13,7 @@ All notable changes to `querygate-spark`.
   heldout3 catches. A failed suggestion call never changes the verdict (the CLI shows a note).
 - `-v` shows whether suggestions are on and a `suggest` stage; `-vv` adds its raw response. `latency_ms` has a
   `suggest` entry when the call runs.
+- **Benchmark (`benchmark/results/v0.6-wrong`):** heldout3, 3 runs with `--suggest`. Detection 32/36 caught (v0.5b: 33/36) with the same prompt; the only changes are two ids that already varied between runs. Hand-graded fixes on the 26 LLM-warned faulty ids: 23 correct, 2 minor, 1 wrong (a guessed `p.id` join key). No suggestion uses SUM(DISTINCT), "aggregate the parent table", `<=` on a date for a timestamp, or `tags[size(tags) - 1]`. The suggestion call ran on 71 of 180 records, median 1.8 s.
 - Benchmark harness: `--suggest` for `--impl pkg`; records `latency_ms.suggest`.
 
 ## 0.5.0
