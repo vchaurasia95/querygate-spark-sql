@@ -2,6 +2,11 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24633580.svg)](https://doi.org/10.5281/zenodo.24633580)
 
+**Spark `EXPLAIN` accepts all 36 wrong-answer bugs in our benchmark.** QueryGate's deterministic rules flag 12 of them
+in about 1 ms with no API key. With the optional LLM reviewer it flags 33 (32 in the 0.6 re-run). Across 68 correct
+queries it never returned *invalid*, while a plain LLM prompt catches as many bugs but called 5 correct queries
+invalid. Details in the benchmark table below.
+
 Check Spark SQL **before it runs**. QueryGate combines three layers:
 
 1. **Parser**: SQLGlot (Spark dialect) catches grammar errors.
@@ -14,7 +19,10 @@ Check Spark SQL **before it runs**. QueryGate combines three layers:
    plain language and flags likely wrong-answer bugs. A certain rule finding skips the LLM call.
 
 Each query gets a verdict: **valid**, **warning** (it runs, but may fail or return a misleading result) or
-**invalid**. Each verdict comes with short messages that say which part of the query is affected and why.
+**invalid**. Every finding says which part of the query is wrong and why. On bugs that pass Spark `EXPLAIN`, the
+reason was hand-checked: 11 of 12 runtime-only faults named correctly by the rules alone, and 33 of 33 wrong-answer
+catches with the LLM. Syntax errors get a plain-language explanation in LLM mode (see
+"Plain-language errors" below).
 
 ![querygate check catching a LEFT JOIN undone by WHERE and a NOT IN over a nullable subquery](https://raw.githubusercontent.com/vchaurasia95/querygate-spark-sql/master/demo/querygate-demo.gif)
 
@@ -52,6 +60,21 @@ pip install "querygate-spark[llm]"   # adds the LLM reviewer (LiteLLM)
 Python 3.10+.
 
 ## Quickstart
+
+### Try it without installing
+
+Needs [pipx](https://pipx.pypa.io) (or use `uvx --from querygate-spark querygate ...` with
+[uv](https://docs.astral.sh/uv/)). No API key: rules only.
+
+```bash
+echo "SELECT c.id, COUNT(o.id) AS paid_orders FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.status = 'paid' GROUP BY c.id" \
+  | pipx run --spec querygate-spark querygate check --mode rules -
+```
+
+```text
+<stdin>: WARNING  (stage: rules, mode: rules)
+  - [rules] The WHERE condition on o.status removes the NULL rows that the LEFT JOIN adds for unmatched rows, so the LEFT JOIN acts like an INNER JOIN. Move the condition into the ON clause if unmatched rows should stay.
+```
 
 ### pre-commit
 
@@ -94,6 +117,32 @@ q.sql: INVALID  (stage: rules, mode: rules)
   - [rules] The SELECT list mixes aggregate functions with name, which is not aggregated, and the query has no
     GROUP BY. Spark needs every non-aggregated column to appear in GROUP BY.
 ```
+
+### Plain-language errors
+
+When a query does not parse, rules-only mode shows the parser's message. In LLM mode, the error interpreter
+explains the same error in plain language. Real output for [`demo/unclosed_in.sql`](https://github.com/vchaurasia95/querygate-spark-sql/blob/master/demo/unclosed_in.sql), with
+Spark's own message for comparison:
+
+```text
+$ cat unclosed_in.sql
+SELECT id, status FROM orders WHERE status IN ('paid', 'open' ORDER BY id
+
+# Spark 4.0.1, spark.sql(...)
+[PARSE_SYNTAX_ERROR] Syntax error at or near 'IN'. SQLSTATE: 42601 (line 1, pos 43)
+
+$ querygate check --mode rules unclosed_in.sql
+unclosed_in.sql: INVALID  (stage: parser, mode: rules)
+  - [parser] Syntax error: Expecting ). Line 1, Col: 70.
+  SELECT id, status FROM orders WHERE status IN ('paid', 'open' ORDER BY id
+
+$ querygate check --mode llm unclosed_in.sql
+unclosed_in.sql: INVALID  (stage: error_interpreter, mode: llm, model: gemini/gemini-2.5-flash)
+  - [llm] The `IN` clause is missing a closing parenthesis. The SQL parser expected a closing parenthesis after the list of values, but found an `ORDER BY` clause instead.
+```
+
+The explanation comes from the LLM, so its wording can vary between runs (2 of 3 runs gave the text above; the
+third said the same thing in other words). The verdict and exit code come from the parser and do not change.
 
 ### Python
 
