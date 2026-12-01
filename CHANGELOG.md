@@ -2,6 +2,11 @@
 
 All notable changes to `querygate-spark`.
 
+## Unreleased
+- README: a benchmark headline at the top (rules alone vs rules + LLM, with the plain-LLM comparison), a
+  "Try it without installing" pipx/uvx one-liner, and a "Plain-language errors" example (Spark's parse error, the
+  parser message in rules mode, the LLM explanation), with `demo/unclosed_in.sql`.
+
 ## 0.6.0 (2026-11-30)
 - **Behaviour change: suggested fixes are opt-in.** 0.5.0 showed a suggested fix by default; 0.6 does not.
   Turn them on with `--suggest`, `QUERYGATE_SUGGEST=1` or `validate(sql, suggest=True)`. `--no-suggestions` now
