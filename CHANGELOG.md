@@ -6,6 +6,11 @@ All notable changes to `querygate-spark`.
 - README: a benchmark headline at the top (rules alone vs rules + LLM, with the plain-LLM comparison), a
   "Try it without installing" pipx/uvx one-liner, and a "Plain-language errors" example (Spark's parse error, the
   parser message in rules mode, the LLM explanation), with `demo/unclosed_in.sql`.
+- README: states plainly that LLM mode needs `pip install "querygate-spark[llm]"`; without it `--mode llm` returns
+  `error` and `auto` stays rules-only.
+- **Benchmark (`benchmark/extra`):** a separate 19-query set (extra1) with corrected labels, Spark 4.0.1 ground
+  truth and 0.6.0 results. Rules: 6 of 9 real bugs caught, 0 false positives. Rules + LLM (3 runs): 8 of 9 in every
+  run, 0 false positives. Not held out and not part of the published benchmark numbers.
 
 ## 0.6.0 (2026-11-30)
 - **Behaviour change: suggested fixes are opt-in.** 0.5.0 showed a suggested fix by default; 0.6 does not.

@@ -59,6 +59,11 @@ pip install "querygate-spark[llm]"   # adds the LLM reviewer (LiteLLM)
 
 Python 3.10+.
 
+**LLM mode needs the `[llm]` extra.** The plain `pip install querygate-spark` does not include LiteLLM, so even
+with an API key set, `--mode auto` stays rules-only and `--mode llm` / `validate(sql, mode="llm")` returns
+`error` ("litellm is not installed"). Install `querygate-spark[llm]` (or `pip install litellm`) to use the LLM
+reviewer.
+
 ## Quickstart
 
 ### Try it without installing
