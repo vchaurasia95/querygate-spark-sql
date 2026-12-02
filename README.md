@@ -1,5 +1,6 @@
 # QueryGate for Spark SQL
 
+[![tests](https://github.com/vchaurasia95/querygate-spark-sql/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/vchaurasia95/querygate-spark-sql/actions/workflows/tests.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24633580.svg)](https://doi.org/10.5281/zenodo.24633580)
 
 **Spark `EXPLAIN` accepts all 36 wrong-answer bugs in our benchmark.** QueryGate's deterministic rules flag 12 of them
