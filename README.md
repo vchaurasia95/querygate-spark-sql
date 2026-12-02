@@ -190,6 +190,20 @@ fanout.sql: WARNING  (stage: model_validator, mode: llm, model: gemini/gemini-2.
 Changed in 0.6: 0.5.0 showed suggestions by default, from the same call that does detection. `--no-suggestions` now
 turns suggestions off even when `QUERYGATE_SUGGEST` is set.
 
+### Text-to-SQL agents (LangChain)
+
+An LLM that writes Spark SQL can write a query that runs without errors and returns the wrong answer.
+[`examples/langchain`](https://github.com/vchaurasia95/querygate-spark-sql/tree/master/examples/langchain) has a LangChain 1.x agent middleware that checks every query the model
+writes before the SQL tool runs. When QueryGate rejects a query, the tool is not called. The model gets the reason
+and rewrites the query.
+
+```python
+agent = create_agent(model, tools=[run_spark_sql],
+                     middleware=[QueryGateMiddleware(block_on=("invalid", "warning"), mode="rules")])
+```
+
+`python examples/langchain/demo.py` runs it with no API key, on a local SparkSession if pyspark is installed.
+
 ## Configuration
 
 Keyword arguments to `validate()` and CLI flags override environment variables.
@@ -292,6 +306,7 @@ src/querygate_spark/   the library (published to PyPI)
 tests/                 unit tests (no network)
 benchmark/             queries, Spark ground truth, harness and results (not shipped in the package)
 examples/adk_agent/    the original Google ADK runtime, kept as an optional example
+examples/langchain/    QueryGate as a LangChain agent middleware for text-to-SQL, with an offline demo
 demo/                  the README demo GIF, its SQL files and the scripts that record it
 ```
 

@@ -3,6 +3,10 @@
 All notable changes to `querygate-spark`.
 
 ## Unreleased
+- **Example (`examples/langchain`):** `QueryGateMiddleware`, a LangChain 1.x agent middleware that checks the SQL in
+  each tool call before the tool runs and sends QueryGate's reason back to the model when it blocks one. Includes
+  an offline demo (scripted model, local Spark if installed), tests, and a README section. CI installs LangChain
+  for these tests; it is not a package dependency.
 - README: a benchmark headline at the top (rules alone vs rules + LLM, with the plain-LLM comparison), a
   "Try it without installing" pipx/uvx one-liner, and a "Plain-language errors" example (Spark's parse error, the
   parser message in rules mode, the LLM explanation), with `demo/unclosed_in.sql`.
