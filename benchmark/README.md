@@ -17,6 +17,7 @@ benchmark/
     gatekeeper_v01.py              v0.1 pipeline (tag v0.1-baseline) with the intended config
     summarize.py                   scores, CSV, message-quality proxies, blind pairs
   results/<run>/                   jsonl, csv, environment.json, message_pairs.md, report.md
+  extra/                           extra1: 19 contributed queries, reported on their own (not a frozen split)
   LICENSE-DATA                     CC BY 4.0 for queries and results
   PROVENANCE.md                    clean-room statement, splits, labels
 ```

@@ -1,0 +1,308 @@
+{
+ "environment": {
+  "querygate_spark": "0.6.0",
+  "mode": "rules",
+  "runs": 1,
+  "python": "3.13.18"
+ },
+ "results": [
+  {
+   "run": 1,
+   "id": "extra_01",
+   "label": "faulty",
+   "verdict": "warning",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 2.1,
+   "messages": [
+    [
+     "rules",
+     "warning",
+     "left_join_where_filter",
+     "The WHERE condition on o.status removes the NULL rows that the LEFT JOIN adds for unmatched rows, so the LEFT JOIN acts like an INNER JOIN. Move the condition into the ON clause if unmatched rows should stay."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_02",
+   "label": "faulty",
+   "verdict": "warning",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.8,
+   "messages": [
+    [
+     "rules",
+     "warning",
+     "not_in_subquery",
+     "NOT IN (subquery) returns no rows at all if the subquery returns any NULL. Use NOT EXISTS, or filter NULLs out inside the subquery."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_03",
+   "label": "faulty",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 1.3,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_04",
+   "label": "warning",
+   "verdict": "warning",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.4,
+   "messages": [
+    [
+     "rules",
+     "warning",
+     "limit_without_order",
+     "LIMIT without ORDER BY returns an arbitrary set of rows, not the top or first rows by any column. Add ORDER BY if a ranking is intended."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_05",
+   "label": "faulty",
+   "verdict": "warning",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.5,
+   "messages": [
+    [
+     "rules",
+     "warning",
+     "null_equality",
+     "'deleted_at = NULL' compares with NULL using =, which is never true, so the condition filters out every row. Use IS NULL / IS NOT NULL."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_06",
+   "label": "faulty",
+   "verdict": "invalid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.6,
+   "messages": [
+    [
+     "rules",
+     "invalid",
+     "aggregate_without_group_by",
+     "The SELECT list mixes aggregate functions with customer_id, status, which is not aggregated, and the query has no GROUP BY. Spark needs every non-aggregated column to appear in GROUP BY."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_07",
+   "label": "correct",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.9,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_08",
+   "label": "faulty",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.6,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_09",
+   "label": "duplicate",
+   "verdict": "warning",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.7,
+   "messages": [
+    [
+     "rules",
+     "warning",
+     "left_join_where_filter",
+     "The WHERE condition on b.flag removes the NULL rows that the LEFT JOIN adds for unmatched rows, so the LEFT JOIN acts like an INNER JOIN. Move the condition into the ON clause if unmatched rows should stay."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_10",
+   "label": "correct",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.8,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_11",
+   "label": "faulty",
+   "verdict": "invalid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.4,
+   "messages": [
+    [
+     "rules",
+     "invalid",
+     "element_at_zero",
+     "element_at(..., 0) is invalid: element_at counts from 1 (or from -1 at the end), so index 0 always fails."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_12",
+   "label": "faulty",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.5,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_13",
+   "label": "faulty",
+   "verdict": "invalid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.5,
+   "messages": [
+    [
+     "rules",
+     "invalid",
+     "bad_regex_literal",
+     "The regular expression '[a-z' in regexp_replace is invalid: a '[' character class is never closed. Spark fails when it compiles the pattern at runtime."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_14",
+   "label": "faulty",
+   "verdict": "warning",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.4,
+   "messages": [
+    [
+     "rules",
+     "warning",
+     "division_may_fail",
+     "'/ quantity' fails under ANSI (or returns NULL with ANSI off) when quantity is 0. Guard it with NULLIF(quantity, 0) or use try_divide."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_15",
+   "label": "faulty",
+   "verdict": "invalid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.8,
+   "messages": [
+    [
+     "rules",
+     "invalid",
+     "window_in_clause",
+     "ROW_NUMBER() OVER (...) is a window function used in the GROUP BY clause. Spark computes window functions after WHERE, GROUP BY and HAVING, so they cannot appear there."
+    ]
+   ],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_16",
+   "label": "correct",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.7,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_17",
+   "label": "correct",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.8,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_18",
+   "label": "correct",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.7,
+   "messages": [],
+   "error": null
+  },
+  {
+   "run": 1,
+   "id": "extra_19",
+   "label": "correct",
+   "verdict": "valid",
+   "stage": "rules",
+   "llm_called": false,
+   "model": null,
+   "ms": 0.5,
+   "messages": [],
+   "error": null
+  }
+ ]
+}

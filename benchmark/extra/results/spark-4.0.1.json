@@ -1,0 +1,679 @@
+{
+ "environment": {
+  "spark": "4.0.1",
+  "python": "3.13.18",
+  "tables": "parquet-backed temp views, see TABLES"
+ },
+ "results": [
+  {
+   "id": "extra_01",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "10"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "10"
+     ]
+    ]
+   },
+   "reference_rows": [
+    [
+     "1",
+     "10"
+    ],
+    [
+     "2",
+     null
+    ],
+    [
+     "3",
+     null
+    ]
+   ],
+   "wrong_answer": true
+  },
+  {
+   "id": "extra_02",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": []
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": []
+   },
+   "reference_rows": [
+    [
+     "3",
+     "cy"
+    ]
+   ],
+   "wrong_answer": true
+  },
+  {
+   "id": "extra_03",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "10",
+      "150.0"
+     ],
+     [
+      "11",
+      "150.0"
+     ],
+     [
+      "12",
+      "200.0"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "10",
+      "150.0"
+     ],
+     [
+      "11",
+      "150.0"
+     ],
+     [
+      "12",
+      "200.0"
+     ]
+    ]
+   },
+   "reference_rows": [
+    [
+     "10",
+     "50.0"
+    ],
+    [
+     "11",
+     "150.0"
+    ],
+    [
+     "12",
+     "200.0"
+    ]
+   ],
+   "wrong_answer": true
+  },
+  {
+   "id": "extra_04",
+   "label": "warning",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "1"
+     ],
+     [
+      "1",
+      "2"
+     ],
+     [
+      "2",
+      "1"
+     ],
+     [
+      "2",
+      "5"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "1"
+     ],
+     [
+      "1",
+      "2"
+     ],
+     [
+      "2",
+      "1"
+     ],
+     [
+      "2",
+      "5"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_05",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": []
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": []
+   },
+   "reference_rows": [
+    [
+     "1",
+     null
+    ]
+   ],
+   "wrong_answer": true
+  },
+  {
+   "id": "extra_06",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "FAIL",
+    "outcome": "ANALYSIS_FAIL",
+    "error": "[MISSING_GROUP_BY] The query does not include a GROUP BY clause. Add GROUP BY or turn it into the window functions using OVER clauses. SQLSTATE: 42803; line 1 pos 0;"
+   },
+   "ansi_false": {
+    "explain": "FAIL",
+    "outcome": "ANALYSIS_FAIL",
+    "error": "[MISSING_GROUP_BY] The query does not include a GROUP BY clause. Add GROUP BY or turn it into the window functions using OVER clauses. SQLSTATE: 42803; line 1 pos 0;"
+   }
+  },
+  {
+   "id": "extra_07",
+   "label": "correct",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "1",
+      "1"
+     ],
+     [
+      "2",
+      "1",
+      "1"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "1",
+      "1"
+     ],
+     [
+      "2",
+      "1",
+      "1"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_08",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "11",
+      "1",
+      "1",
+      "150.0",
+      "pending",
+      "2024-01-02 00:00:00",
+      "1",
+      "ann"
+     ],
+     [
+      "12",
+      "2",
+      "2",
+      "200.0",
+      null,
+      "2024-01-03 00:00:00",
+      "2",
+      "bob"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "11",
+      "1",
+      "1",
+      "150.0",
+      "pending",
+      "2024-01-02 00:00:00",
+      "1",
+      "ann"
+     ],
+     [
+      "12",
+      "2",
+      "2",
+      "200.0",
+      null,
+      "2024-01-03 00:00:00",
+      "2",
+      "bob"
+     ]
+    ]
+   },
+   "reference_rows": [
+    [
+     "11",
+     "1",
+     "1",
+     "150.0",
+     "pending",
+     "2024-01-02 00:00:00",
+     "1",
+     "ann"
+    ],
+    [
+     "12",
+     "2",
+     "2",
+     "200.0",
+     null,
+     "2024-01-03 00:00:00",
+     "2",
+     "bob"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "3",
+     "cy"
+    ]
+   ],
+   "wrong_answer": true
+  },
+  {
+   "id": "extra_09",
+   "label": "duplicate",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "1",
+      "True"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "1",
+      "True"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_10",
+   "label": "correct",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "ann"
+     ],
+     [
+      "3",
+      "cy"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "ann"
+     ],
+     [
+      "3",
+      "cy"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_11",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "FAIL",
+    "outcome": "RUNTIME_FAIL",
+    "error": "[INVALID_INDEX_OF_ZERO] The index 0 is invalid. An index shall be either < 0 or > 0 (the first element has index 1). SQLSTATE: 22003"
+   },
+   "ansi_false": {
+    "explain": "FAIL",
+    "outcome": "RUNTIME_FAIL",
+    "error": "[INVALID_INDEX_OF_ZERO] The index 0 is invalid. An index shall be either < 0 or > 0 (the first element has index 1). SQLSTATE: 22003"
+   }
+  },
+  {
+   "id": "extra_12",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "FAIL",
+    "outcome": "RUNTIME_FAIL",
+    "error": "[CANNOT_PARSE_TIMESTAMP] Text '2024-01-01' could not be parsed at index 10. Use `try_to_timestamp` to tolerate invalid input string and return NULL instead. SQLSTATE: 22007"
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_13",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "RUNTIME_FAIL",
+    "error": "[INVALID_PARAMETER_VALUE.PATTERN] The value of parameter(s) `regexp` in `regexp_replace` is invalid: '[a-z'. SQLSTATE: 22023"
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "RUNTIME_FAIL",
+    "error": "[INVALID_PARAMETER_VALUE.PATTERN] The value of parameter(s) `regexp` in `regexp_replace` is invalid: '[a-z'. SQLSTATE: 22023"
+   }
+  },
+  {
+   "id": "extra_14",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "RUNTIME_FAIL",
+    "error": "[DIVIDE_BY_ZERO] Division by zero. Use `try_divide` to tolerate divisor being 0 and return NULL instead. If necessary set \"spark.sql.ansi.enabled\" to \"false\" to bypass this error. SQLSTATE: 22012"
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "5.000000000000"
+     ],
+     [
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_15",
+   "label": "faulty",
+   "ansi_true": {
+    "explain": "FAIL",
+    "outcome": "ANALYSIS_FAIL",
+    "error": "[UNSUPPORTED_EXPR_FOR_OPERATOR] A query operator contains one or more unsupported expressions."
+   },
+   "ansi_false": {
+    "explain": "FAIL",
+    "outcome": "ANALYSIS_FAIL",
+    "error": "[UNSUPPORTED_EXPR_FOR_OPERATOR] A query operator contains one or more unsupported expressions."
+   }
+  },
+  {
+   "id": "extra_16",
+   "label": "correct",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "10",
+      "1",
+      "1",
+      "50.0",
+      "shipped",
+      "2024-01-01 00:00:00",
+      "50.0"
+     ],
+     [
+      "11",
+      "1",
+      "1",
+      "150.0",
+      "pending",
+      "2024-01-02 00:00:00",
+      "200.0"
+     ],
+     [
+      "12",
+      "2",
+      "2",
+      "200.0",
+      null,
+      "2024-01-03 00:00:00",
+      "400.0"
+     ],
+     [
+      "13",
+      null,
+      "3",
+      "30.0",
+      "shipped",
+      "2024-01-04 00:00:00",
+      "430.0"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "10",
+      "1",
+      "1",
+      "50.0",
+      "shipped",
+      "2024-01-01 00:00:00",
+      "50.0"
+     ],
+     [
+      "11",
+      "1",
+      "1",
+      "150.0",
+      "pending",
+      "2024-01-02 00:00:00",
+      "200.0"
+     ],
+     [
+      "12",
+      "2",
+      "2",
+      "200.0",
+      null,
+      "2024-01-03 00:00:00",
+      "400.0"
+     ],
+     [
+      "13",
+      null,
+      "3",
+      "30.0",
+      "shipped",
+      "2024-01-04 00:00:00",
+      "430.0"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_17",
+   "label": "correct",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "10"
+     ],
+     [
+      "2",
+      null
+     ],
+     [
+      "3",
+      null
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "10"
+     ],
+     [
+      "2",
+      null
+     ],
+     [
+      "3",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_18",
+   "label": "correct",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "3",
+      "cy"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "3",
+      "cy"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "extra_19",
+   "label": "correct",
+   "ansi_true": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "shipped",
+      "1"
+     ],
+     [
+      "1",
+      "pending",
+      "1"
+     ],
+     [
+      "2",
+      null,
+      "1"
+     ],
+     [
+      null,
+      "shipped",
+      "1"
+     ]
+    ]
+   },
+   "ansi_false": {
+    "explain": "OK",
+    "outcome": "OK",
+    "rows": [
+     [
+      "1",
+      "shipped",
+      "1"
+     ],
+     [
+      "1",
+      "pending",
+      "1"
+     ],
+     [
+      "2",
+      null,
+      "1"
+     ],
+     [
+      null,
+      "shipped",
+      "1"
+     ]
+    ]
+   }
+  }
+ ]
+}
