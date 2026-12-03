@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a new rule, option or integration.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you would like QueryGate to behave. For a new rule, say what it should flag and why.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example SQL
+      description: Optional. A query the feature should handle.
+      render: sql
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

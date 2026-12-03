@@ -1,0 +1,60 @@
+name: False positive / false negative
+description: QueryGate flagged a valid query, or passed a broken one.
+labels: ["accuracy"]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove anything sensitive from the SQL before pasting it.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - False positive (valid query was flagged)
+        - False negative (broken query passed)
+    validations:
+      required: true
+  - type: textarea
+    id: sql
+    attributes:
+      label: SQL
+      description: The smallest query that shows the wrong verdict.
+      render: sql
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: QueryGate output
+      description: Paste the output, ideally from `querygate check --json` so the stage and rule are visible.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: spark-behaviour
+    attributes:
+      label: What Spark actually does
+      description: The Spark error, or confirmation that the query runs and returns correct results.
+    validations:
+      required: true
+  - type: input
+    id: querygate-version
+    attributes:
+      label: QueryGate version
+      description: Output of `querygate --version`.
+    validations:
+      required: true
+  - type: input
+    id: spark-version
+    attributes:
+      label: Spark version
+    validations:
+      required: true
+  - type: input
+    id: mode
+    attributes:
+      label: Mode and model
+      description: "`rules`, `llm` or `auto`, plus the LLM model if one was used."
+      placeholder: auto, openai/gpt-4o-mini
+    validations:
+      required: true

@@ -1,0 +1,60 @@
+name: Bug report
+description: QueryGate crashes, errors, or behaves differently from the docs.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If QueryGate gave the wrong verdict on a query (flagged valid SQL, or missed a broken one), use the
+        **False positive / false negative** template instead. For security issues, see SECURITY.md.
+        Please remove anything sensitive from the SQL before pasting it.
+  - type: textarea
+    id: sql
+    attributes:
+      label: SQL
+      description: The smallest query that reproduces the problem.
+      render: sql
+    validations:
+      required: true
+  - type: input
+    id: querygate-version
+    attributes:
+      label: QueryGate version
+      description: Output of `querygate --version`.
+      placeholder: querygate-spark 0.6.0
+    validations:
+      required: true
+  - type: input
+    id: spark-version
+    attributes:
+      label: Spark version
+      description: The Spark version the query targets (e.g. 3.5.1, Databricks Runtime 15.4).
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: How you ran it
+      description: The command or Python call, including `--mode` and `--model` if set.
+      placeholder: querygate check --mode rules query.sql
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The output or traceback. `-v` (or `-vv`) adds a stage-by-stage trace.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and OS
+      placeholder: Python 3.12, Ubuntu 24.04
