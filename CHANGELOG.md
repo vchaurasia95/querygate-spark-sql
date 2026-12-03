@@ -3,6 +3,9 @@
 All notable changes to `querygate-spark`.
 
 ## Unreleased
+- Community files: `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `CONTRIBUTING.md`, `SECURITY.md` (GitHub
+  private vulnerability reporting), `ACCESSIBILITY.md`, issue templates (bug report, feature request, false
+  positive / false negative) and a pull request template.
 - **Example (`examples/langchain`):** `QueryGateMiddleware`, a LangChain 1.x agent middleware that checks the SQL in
   each tool call before the tool runs and sends QueryGate's reason back to the model when it blocks one. Includes
   an offline demo (scripted model, local Spark if installed), tests, and a README section. CI installs LangChain
