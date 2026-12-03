@@ -24,13 +24,16 @@ from __future__ import annotations
 import re
 import time
 
-from . import llm, redact, rules
+import sqlglot
+
+from . import llm, redact, rules, schema_rules
 from .config import Settings, key_source, llm_available, resolve, safe_url
 from .parser import validate_sql_syntax
 from .prompts import (ERROR_INTERPRETER_DESCRIPTION, ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_PROMPT,
                       FIX_SUGGESTER_PROMPT, MODEL_VALIDATOR_DESCRIPTION, MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_PROMPT,
                       identity, render)
 from .result import EXIT_CODES, Message, Result
+from .schema import resolve_schema
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -48,7 +51,8 @@ def _system(prompt: str, state: dict, name: str, description: str) -> str:
     return render(prompt, state) + "\n\n" + identity(name, description)
 
 
-def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, timeout=None, suggest=None) -> Result:
+def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, timeout=None, suggest=None,
+             schema=None) -> Result:
     """Validate one Spark SQL query and return a Result.
 
     mode: "auto" (default; LLM if a model and key are available, else rules-only),
@@ -56,6 +60,11 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
     suggest: True asks the LLM for a suggested fix when it raises a warning (one extra
           call per LLM warning; default False, env QUERYGATE_SUGGEST). The fix is in
           Message.suggestion, is not checked against any schema, and never changes the verdict.
+    schema: tables, columns and keys for the schema rules (join fan-out, unknown column,
+          unknown table) and for the LLM. A Schema, a dict, a path or list of paths (.sql DDL,
+          .json, .yaml), or CREATE TABLE text; False turns it off. Default: QUERYGATE_SCHEMA,
+          then querygate-schema.{sql,json,yaml,yml} in the current directory, then an active
+          SparkSession's catalog (see schema.py). Without one, these rules do not run.
     Other settings fall back to QUERYGATE_* environment variables (see config.py).
     The returned Result.trace lists what each stage did (see module docstring).
     """
@@ -131,12 +140,21 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
 
     # ---- deterministic rules ----------------------------------------------
     t1 = time.perf_counter()
-    findings = rules.check(sql)
+    try:
+        tree = sqlglot.parse_one(sql, read="spark")
+    except Exception:
+        tree = None
+    findings = rules.check(sql, tree)
+    schema_trace = []
+    sch, tables, schema_note = _schema_stage(schema, tree, schema_trace)
+    if sch is not None and tree is not None:
+        findings += schema_rules.check(tree, sch)
     lat["rules"] = (time.perf_counter() - t1) * 1000
     level, _ = rules.verdict(findings)
     trace.append({"stage": "rules", "findings": [{"rule": f.rule, "severity": f.severity, "message": f.message}
                                                  for f in findings], "ms": round(lat["rules"], 3),
                   "short_circuit": level == "invalid"})
+    trace += schema_trace
     if level == "invalid":
         trace.append({"stage": "llm", "skipped": "a certain rule finding decided the verdict (short-circuit)"})
         msgs = [Message("rules", "invalid", f.message, f.rule) for f in findings if f.severity == "invalid"]
@@ -148,10 +166,26 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
         trace.append({"stage": "merge", "kept": [f"rules:{m.rule}" for m in rule_warnings], "dropped": []})
         return finish(Result("warning" if rule_warnings else "valid", rule_warnings, stage="rules", mode="rules"))
     return finish(_call_llm("model_validator", s, sql, {"sql_to_validate": sql}, findings, rule_warnings,
-                            trace, lat, secrets))
+                            trace, lat, secrets, user_extra=schema_note))
 
 
-def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets) -> Result:
+def _schema_stage(schema, tree, trace):
+    """Resolve the schema and describe the referenced tables. Returns (schema, tables, llm_note)."""
+    sch = resolve_schema(schema)
+    if sch is None:
+        trace.append({"stage": "schema", "source": None,
+                      "note": "no schema (pass schema=, --schema, QUERYGATE_SCHEMA or querygate-schema.sql)"})
+        return None, [], None
+    tables = schema_rules.referenced_tables(tree) if tree is not None else []
+    found = [t for t in tables if sch.lookup(t) is not None]
+    trace.append({"stage": "schema", "source": sch.source, "tables": tables, "found": found,
+                  "missing": [t for t in tables if t not in found]})
+    desc = sch.describe(found)
+    note = ("Schema of the tables this query reads (columns and unique keys):\n" + desc) if desc else None
+    return sch, tables, note
+
+
+def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets, user_extra=None) -> Result:
     """Call the model validator or error interpreter and build the Result."""
     if which == "error_interpreter":
         prompt, name, desc = ERROR_INTERPRETER_PROMPT, ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_DESCRIPTION
@@ -163,7 +197,8 @@ def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets) ->
     fallback_verdict = "invalid" if which == "error_interpreter" else ("warning" if base_msgs else "valid")
     t1 = time.perf_counter()
     try:
-        out = llm.complete_ex(_system(prompt, state, name, desc), sql, s)
+        user = sql if not user_extra else f"{sql}\n\n{user_extra}"
+        out = llm.complete_ex(_system(prompt, state, name, desc), user, s)
     except Exception as e:
         lat["llm"] = (time.perf_counter() - t1) * 1000
         rec.update(ms=round(lat["llm"], 1), error=f"{type(e).__name__}: {str(e)[:300]}")

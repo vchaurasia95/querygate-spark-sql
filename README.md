@@ -190,6 +190,47 @@ fanout.sql: WARNING  (stage: model_validator, mode: llm, model: gemini/gemini-2.
 Changed in 0.6: 0.5.0 showed suggestions by default, from the same call that does detection. `--no-suggestions` now
 turns suggestions off even when `QUERYGATE_SUGGEST` is set.
 
+### Schema-aware checks (optional)
+
+Some wrong answers can't be seen in the SQL text. `SUM(o.amount)` after `JOIN order_items i ON o.order_id = i.order_id`
+is right if each order has one item and wrong (counted once per item) if it has several. Only the schema's keys
+say which. Give QueryGate a schema once and three more checks run, with no LLM:
+
+| Rule | Verdict | Catches |
+|---|---|---|
+| `join_fanout` | warning | SUM / AVG / COUNT(col) over rows that a join repeats: a joined table is not joined on one of its keys |
+| `unknown_column` | invalid | A column the table does not have (Spark fails with UNRESOLVED_COLUMN) |
+| `unknown_table` | warning | A table the schema does not describe (schemas are often partial) |
+
+You set the schema up once; QueryGate finds it on its own:
+
+- **A file in the project:** `querygate-schema.sql` (CREATE TABLE statements; keys from `PRIMARY KEY` / `UNIQUE`) and/or
+  `querygate-schema.json` / `.yaml` (`tables: {orders: {keys: [[order_id]]}}`, useful to add keys a DDL does not declare).
+  Or point `QUERYGATE_SCHEMA` at one or more files.
+- **A running SparkSession** (notebooks, Databricks): QueryGate reads only the tables a query uses from the catalog, with
+  Unity Catalog `PRIMARY KEY` / `UNIQUE` constraints as keys, and caches them.
+- **Explicitly:** `querygate check --schema schema.sql q.sql`, or `validate(sql, schema="schema.sql")` (also a dict,
+  CREATE TABLE text or a `Schema`); `--no-schema` / `schema=False` turns it off.
+
+```sql
+-- querygate-schema.sql
+CREATE TABLE orders (order_id BIGINT, customer_id BIGINT, amount DECIMAL(10,2), PRIMARY KEY (order_id));
+CREATE TABLE order_items (item_id BIGINT, order_id BIGINT, qty INT, PRIMARY KEY (item_id));
+```
+
+```text
+$ querygate check --mode rules fanout.sql
+fanout.sql: WARNING  (stage: rules, mode: rules)
+  - [rules] SUM(o.amount) aggregates rows of orders, but the join to order_items does not fix one of its keys
+    ((item_id)), so each orders row can appear once per matching order_items row and is counted several times. ...
+```
+
+A table with no known key is never reported, so a missing key means a missed warning, not a false one. Row counts
+(`COUNT(*)`, `SUM(CASE WHEN ... THEN 1 ELSE 0 END)`) and DISTINCT aggregates are not reported: counting joined rows is
+usually intended. The check is static: it says rows *can* repeat under the declared keys, not that they did today.
+In LLM mode the model also gets the columns and keys of the tables the query reads, after the SQL (the detection
+prompt is unchanged). Without a schema nothing changes.
+
 ### Text-to-SQL agents (LangChain)
 
 An LLM that writes Spark SQL can write a query that runs without errors and returns the wrong answer.
@@ -216,6 +257,7 @@ Keyword arguments to `validate()` and CLI flags override environment variables.
 | `QUERYGATE_API_BASE` | `--api-base` | Base URL for self-hosted or Ollama endpoints |
 | `QUERYGATE_TIMEOUT` | `--timeout` | LLM request timeout in seconds (default 60) |
 | `QUERYGATE_SUGGEST` | `--suggest` / `--no-suggestions` | `1` / `true` / `yes`: when the LLM raises a warning, make one more call for a suggested fix. Default off |
+| `QUERYGATE_SCHEMA` | `--schema` / `--no-schema` | Schema file(s) for the schema-aware checks, separated by `:` (`;` on Windows). Default: `./querygate-schema.{sql,json,yaml,yml}` if present, else an active SparkSession's catalog |
 | `QUERYGATE_ENV_FILE` | `--env-file` | Explicit `.env` file to load (default: `./.env` if present) |
 | `QUERYGATE_DOTENV` | | Set to `0` / `false` / `no` to disable `.env` loading |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, ... | | Provider keys, read by LiteLLM from its standard variables |

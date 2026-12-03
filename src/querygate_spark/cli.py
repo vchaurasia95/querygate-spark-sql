@@ -6,6 +6,8 @@
     querygate check --env-file ~/.querygate.env query.sql
     querygate check --suggest query.sql   # also ask the LLM for a suggested fix (extra call per LLM warning)
     querygate check -v query.sql     # trace of every stage on stderr; -vv adds the raw LLM response
+    querygate check --schema schema.sql query.sql   # tables, columns, keys (default: QUERYGATE_SCHEMA or
+                                                    # ./querygate-schema.{sql,json,yaml,yml} if present)
 
 Exit code (worst over all inputs): 0 valid, 1 warning, 2 invalid, 3 error.
 """
@@ -48,6 +50,12 @@ def main(argv=None) -> int:
     c.add_argument("--timeout", type=float, help="LLM timeout in seconds (env QUERYGATE_TIMEOUT)")
     c.add_argument("--env-file", help="load this .env file (env QUERYGATE_ENV_FILE; default ./.env if present)")
     c.add_argument("--json", action="store_true", help="machine-readable output")
+    sg = c.add_mutually_exclusive_group()
+    sg.add_argument("--schema", action="append", metavar="PATH",
+                    help="schema file: CREATE TABLE DDL (.sql) or tables/keys (.json, .yaml); repeat to merge. "
+                         "Enables the join fan-out, unknown column and unknown table checks "
+                         "(env QUERYGATE_SCHEMA; default ./querygate-schema.* if present)")
+    sg.add_argument("--no-schema", action="store_true", help="ignore any schema file or Spark catalog")
     g = c.add_mutually_exclusive_group()
     g.add_argument("--suggest", dest="suggest", action="store_const", const=True, default=None,
                    help="when the LLM raises a warning, make one more LLM call for a suggested fix "
@@ -80,7 +88,7 @@ def main(argv=None) -> int:
             continue
         try:
             res = validate(sql, model=a.model, mode=a.mode, api_base=a.api_base, timeout=a.timeout,
-                           suggest=a.suggest)
+                           suggest=a.suggest, schema=False if a.no_schema else a.schema)
         except ValueError as e:  # bad configuration
             print(f"querygate: {e}", file=sys.stderr)
             return EXIT_CODES["error"]
@@ -129,6 +137,12 @@ def format_trace(name: str, trace: list, level: int = 1) -> list:
         elif st == "input":
             out.append(f"  input: {r['chars_before']} -> {r['chars_after']} chars"
                        + (" (whitespace / trailing ';' removed)" if r.get("normalized") else " (unchanged)"))
+        elif st == "schema":
+            if not r.get("source"):
+                out.append(f"  schema: {r.get('note')}")
+            else:
+                out.append(f"  schema: from {r['source']}; tables found: {', '.join(r.get('found') or []) or 'none'}"
+                           + (f"; not in schema: {', '.join(r['missing'])}" if r.get("missing") else ""))
         elif st == "parser":
             msg = f": {r['message']}" if r.get("message") else ""
             out.append(f"  parser: {r['result']}{msg} ({r['ms']:.2f} ms)")
