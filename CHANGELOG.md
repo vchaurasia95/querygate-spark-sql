@@ -2,7 +2,7 @@
 
 All notable changes to `querygate-spark`.
 
-## Unreleased
+## 0.7.0 (2026-12-04)
 - **Keys from dbt.** In a dbt project folder (`dbt_project.yml`), `target/manifest.json` is read automatically: keys
   from `unique` and dbt_utils `unique_combination_of_columns` tests (not ones with a `where`), and `primary_key` /
   `unique` constraints; columns from the documented ones. A manifest can also be passed with `--schema`.
