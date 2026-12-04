@@ -3,6 +3,12 @@
 All notable changes to `querygate-spark`.
 
 ## Unreleased
+- **Inferred keys (opt-in, LLM mode).** `infer_keys=True` / `--infer-keys` / `QUERYGATE_INFER_KEYS`: when a query
+  aggregates over a join that reads a table with no known key, one extra LLM call asks which columns identify a row
+  of those tables (it sees every table in the query and any keys already known). `join_fanout` decides from the
+  answer; declared keys win, and findings that rest on an inferred key say so. `-v` shows a `keys` stage. Benchmark,
+  keys removed: BIRD-FanOut dev 53 of 69 trapped (declared keys: 53), GrainTraps 26 of 56 (28), 0 of 128 clean. With no
+  schema: 36 of 69 and 22 of 56, 0 clean.
 - **Schema-aware checks (optional).** With a schema, three more rules run with no LLM: `join_fanout` (warning:
   SUM / AVG / COUNT(col) over rows a join repeats, because a joined table is not joined on one of its keys),
   `unknown_column` (invalid) and `unknown_table` (warning). The schema is found automatically:

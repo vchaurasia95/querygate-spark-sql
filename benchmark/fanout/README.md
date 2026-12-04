@@ -58,6 +58,26 @@ GrainTraps by trap type, with DDL:
 | fan | 2 / 10 | 0 / 10 |
 | null_split | 0 / 4 | 0 / 4 |
 
+## Inferred keys (LLM mode, `--infer-keys`)
+
+Same cases with gemini-2.5-flash guessing the keys of tables that have none, and `join_fanout` deciding. "Keys
+removed" uses the same schemas with every key deleted (columns kept).
+
+| Rule flags | Declared keys | Keys removed, inferred | No schema, inferred |
+|---|---|---|---|
+| BIRD-FanOut dev trapped | 53 / 69 | 53 / 69 | 36 / 69 |
+| BIRD-FanOut dev clean | 0 / 69 | 0 / 69 | 0 / 69 |
+| BIRD-FanOut dev intended | 8 / 42 | 9 / 42 | 9 / 42 |
+| GrainTraps trapped | 28 / 56 | 26 / 56 | 22 / 56 |
+| GrainTraps clean | 0 / 59 | 0 / 59 | 0 / 59 |
+
+323 of 337 guessed table keys matched a declared key exactly. A first prompt that saw only the tables needing keys
+reached 25 of 69 on BIRD: it took `Laboratory.ID` (the patient id) as the lab table's key, and 26 of the 53 BIRD
+catches go through that table. The prompt now shows every table in the query with its known keys and says that a
+column named after another table's key is usually a foreign key. One table carries half the BIRD catches, so treat
+the BIRD numbers as a few databases, not 69 independent cases. Without a schema the rule cannot tell which table an
+unqualified column belongs to, which explains most of the gap to the schema runs.
+
 ## How to read it
 
 - **Tuning.** The rule was developed on GrainTraps. Two fixes came from it: sources were counted per FROM clause

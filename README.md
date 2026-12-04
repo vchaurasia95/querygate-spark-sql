@@ -234,6 +234,14 @@ its own: an LLM warning about fan-out or duplicated rows is dropped (`-v` shows 
 warnings are kept. On the benchmark the LLM flagged correct queries that already used DISTINCT or pre-aggregation,
 while the rule did not. Without a schema nothing changes.
 
+**Inferred keys (LLM mode, opt-in).** Many schemas have no declared keys. With `--infer-keys` (or
+`validate(..., infer_keys=True)`, env `QUERYGATE_INFER_KEYS=1`), when a query aggregates over a join that reads a table
+with no known key, QueryGate makes one extra LLM call asking which columns identify a row of each such table. The model
+only states keys; `join_fanout` decides from them, and declared keys always win. A warning that rests on an inferred
+key says so, so you can confirm it by adding the key to the schema. It also works with no schema at all. On the
+fan-out benchmark with keys removed from the schema, inferred keys caught 53 of 69 BIRD traps (the same as declared
+keys) and 26 of 56 GrainTraps traps (28 with declared keys), with no false alarm on 128 correct queries.
+
 ### Text-to-SQL agents (LangChain)
 
 An LLM that writes Spark SQL can write a query that runs without errors and returns the wrong answer.
@@ -260,6 +268,7 @@ Keyword arguments to `validate()` and CLI flags override environment variables.
 | `QUERYGATE_API_BASE` | `--api-base` | Base URL for self-hosted or Ollama endpoints |
 | `QUERYGATE_TIMEOUT` | `--timeout` | LLM request timeout in seconds (default 60) |
 | `QUERYGATE_SUGGEST` | `--suggest` / `--no-suggestions` | `1` / `true` / `yes`: when the LLM raises a warning, make one more call for a suggested fix. Default off |
+| `QUERYGATE_INFER_KEYS` | `--infer-keys` | LLM mode: ask the LLM for the keys of tables with no known key so the fan-out check covers them (one extra call for such queries). Default off |
 | `QUERYGATE_SCHEMA` | `--schema` / `--no-schema` | Schema file(s) for the schema-aware checks, separated by `:` (`;` on Windows). Default: `./querygate-schema.{sql,json,yaml,yml}` if present, else an active SparkSession's catalog |
 | `QUERYGATE_ENV_FILE` | `--env-file` | Explicit `.env` file to load (default: `./.env` if present) |
 | `QUERYGATE_DOTENV` | | Set to `0` / `false` / `no` to disable `.env` loading |
