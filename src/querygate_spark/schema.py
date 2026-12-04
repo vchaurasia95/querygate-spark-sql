@@ -10,7 +10,8 @@ Where the schema comes from (first match wins, see `resolve_schema`):
    a path (or list of paths), or CREATE TABLE text. `schema=False` turns it off.
 2. QUERYGATE_SCHEMA: one or more paths separated by os.pathsep (':' or ';').
 3. Files in the current directory: querygate-schema.sql, querygate-schema.json,
-   querygate-schema.yaml / .yml (all that exist are merged).
+   querygate-schema.yaml / .yml, and target/manifest.json when ./dbt_project.yml
+   exists (all that exist are merged).
 4. An active SparkSession (only if pyspark is already imported): the catalog is
    read lazily, only for the tables a query references, and cached.
 
@@ -18,6 +19,8 @@ File formats:
 
 - .sql: CREATE TABLE statements (Spark/Databricks dialect by default). Keys come from
   PRIMARY KEY and UNIQUE constraints, inline or table-level.
+- dbt manifest.json: keys from unique / unique_combination_of_columns tests and
+  primary_key / unique constraints (see Schema.from_dbt_manifest).
 - .json / .yaml: {"tables": {"sales.orders": {"columns": {"order_id": "bigint"} or
   ["order_id", ...], "keys": [["order_id"]]}}}. Columns are optional, so a small
   keys-only file can add keys to tables that a DDL file (or no file) describes.
@@ -37,7 +40,14 @@ from typing import Iterable, Optional
 import sqlglot
 from sqlglot import exp
 
+DBT_MANIFEST = os.path.join("target", "manifest.json")  # found when ./dbt_project.yml exists
 AUTO_FILES = ("querygate-schema.sql", "querygate-schema.json", "querygate-schema.yaml", "querygate-schema.yml")
+
+
+def _plain_ident(c: str) -> Optional[str]:
+    """A dbt test column as a lower-case column name, or None if it is an expression."""
+    c = c.strip().strip("`\"[]")
+    return c.lower() if c.replace("_", "").isalnum() else None
 
 
 def _norm(name: str) -> str:
@@ -163,12 +173,68 @@ class Schema:
         return s
 
     @classmethod
+    def from_dbt_manifest(cls, data: dict, source: Optional[str] = None) -> "Schema":
+        """Tables and keys from a dbt manifest.json (models, seeds, snapshots and sources).
+        Keys come from `unique` tests, dbt_utils `unique_combination_of_columns` tests, and
+        primary_key / unique constraints (model-level or on a column). Columns are the ones
+        documented in the project; a table with none documented gets keys only."""
+        s = cls(source=source or "dbt manifest")
+        nodes = dict(data.get("nodes") or {})
+        nodes.update(data.get("sources") or {})
+        by_id = {}
+        for uid, n in nodes.items():
+            if n.get("resource_type") not in ("model", "seed", "snapshot", "source"):
+                continue
+            if (n.get("config") or {}).get("materialized") == "ephemeral":
+                continue
+            ident = n.get("alias") or n.get("identifier") or n.get("name")
+            parts = [p for p in (n.get("database"), n.get("schema"), ident) if p]
+            if not ident:
+                continue
+            t = Table(_norm(".".join(parts)))
+            for cname, col in (n.get("columns") or {}).items():
+                c = str(col.get("name") or cname).lower()
+                t.columns[c] = str(col.get("data_type") or "").lower()
+                for con in col.get("constraints") or []:
+                    if con.get("type") in ("primary_key", "unique"):
+                        t.add_key([c])
+            for con in n.get("constraints") or []:
+                if con.get("type") in ("primary_key", "unique") and con.get("columns"):
+                    t.add_key(con["columns"])
+            by_id[uid] = t
+        for n in (data.get("nodes") or {}).values():
+            if n.get("resource_type") != "test":
+                continue
+            meta = n.get("test_metadata") or {}
+            if (n.get("config") or {}).get("where"):
+                continue  # unique only on a subset of rows
+            target = n.get("attached_node") or next(iter((n.get("depends_on") or {}).get("nodes") or []), None)
+            t = by_id.get(target)
+            if t is None:
+                continue
+            kw = meta.get("kwargs") or {}
+            if meta.get("name") == "unique":
+                col = kw.get("column_name") or n.get("column_name")
+                if isinstance(col, str) and _plain_ident(col):
+                    t.add_key([_plain_ident(col)])
+            elif meta.get("name") == "unique_combination_of_columns":
+                cols = kw.get("combination_of_columns") or []
+                if cols and all(isinstance(c, str) and _plain_ident(c) for c in cols):
+                    t.add_key([_plain_ident(c) for c in cols])
+        for t in by_id.values():
+            s.add(t)
+        return s
+
+    @classmethod
     def from_file(cls, path: str, dialect: str = "spark") -> "Schema":
         with open(path, encoding="utf-8") as f:
             text = f.read()
         low = path.lower()
         if low.endswith(".json"):
-            return cls.from_mapping(json.loads(text), source=path)
+            data = json.loads(text)
+            if isinstance(data, dict) and "nodes" in data and "metadata" in data:
+                return cls.from_dbt_manifest(data, source=path)
+            return cls.from_mapping(data, source=path)
         if low.endswith((".yaml", ".yml")):
             try:
                 import yaml
@@ -257,6 +323,50 @@ class SparkCatalogSchema(Schema):
         return list(groups.values())
 
 
+# ---- export -----------------------------------------------------------------
+def _q(name: str) -> str:
+    return "`" + name.replace("`", "``") + "`"
+
+
+def to_ddl(tables: Iterable[Table]) -> str:
+    """CREATE TABLE statements that Schema.from_ddl reads back: the first key becomes the
+    PRIMARY KEY, any others UNIQUE constraints."""
+    out = []
+    for t in tables:
+        lines = [f"  {_q(c)} {ty or 'string'}" for c, ty in t.columns.items()]
+        for i, k in enumerate(t.keys):
+            cols = ", ".join(_q(c) for c in sorted(k))
+            lines.append(f"  PRIMARY KEY ({cols})" if i == 0 else f"  UNIQUE ({cols})")
+        name = ".".join(_q(p) for p in t.name.split("."))
+        out.append(f"CREATE TABLE {name} (\n" + ",\n".join(lines) + "\n);")
+    return "\n\n".join(out) + ("\n" if out else "")
+
+
+def export_schema(spark=None, tables: Optional[Iterable[str]] = None,
+                  databases: Optional[Iterable[str]] = None) -> tuple:
+    """Read tables from a SparkSession (Unity Catalog keys included) for a schema file.
+    tables: names to export; databases: export every table in them; neither: the current
+    database. Returns (ddl_text, [names exported], [names that could not be read])."""
+    if spark is None:
+        from pyspark.sql import SparkSession
+        spark = SparkSession.getActiveSession() or SparkSession.builder.getOrCreate()
+    names = list(tables or [])
+    for db in (databases or ([] if names else [spark.catalog.currentDatabase()])):
+        for t in spark.catalog.listTables(db):
+            if getattr(t, "isTemporary", False):
+                continue
+            parts = [getattr(t, "catalog", None)] + list(getattr(t, "namespace", None) or [db]) + [t.name]
+            names.append(".".join(p for p in parts if p))
+    cat = SparkCatalogSchema(spark)
+    found, missing = [], []
+    for n in names:
+        t = cat.lookup(n)
+        (found if t is not None else missing).append(t if t is not None else n)
+    header = "-- Generated by `querygate schema export`. Keys come from PRIMARY KEY / UNIQUE constraints;\n" \
+             "-- add any missing ones (PRIMARY KEY (...)) so the join fan-out check can use them.\n\n"
+    return header + to_ddl(found), [t.name for t in found], missing
+
+
 # ---- resolution -------------------------------------------------------------
 _file_cache: dict = {}
 
@@ -316,6 +426,8 @@ def resolve_schema(schema=None, env=None) -> Optional[Schema]:
     if env.get("QUERYGATE_SCHEMA"):
         return _load_paths([p for p in env["QUERYGATE_SCHEMA"].split(os.pathsep) if p.strip()])
     found = [f for f in AUTO_FILES if os.path.isfile(f)]
+    if os.path.isfile("dbt_project.yml") and os.path.isfile(DBT_MANIFEST):
+        found.append(DBT_MANIFEST)
     if found:
         return _load_paths(found)
     return _active_spark()

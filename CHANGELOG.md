@@ -3,6 +3,12 @@
 All notable changes to `querygate-spark`.
 
 ## Unreleased
+- **Keys from dbt.** In a dbt project folder (`dbt_project.yml`), `target/manifest.json` is read automatically: keys
+  from `unique` and dbt_utils `unique_combination_of_columns` tests (not ones with a `where`), and `primary_key` /
+  `unique` constraints; columns from the documented ones. A manifest can also be passed with `--schema`.
+- **`querygate schema export`** writes `querygate-schema.sql` (CREATE TABLE with PRIMARY KEY / UNIQUE) from a Spark or
+  Databricks session: `--database` (repeatable, default the current one), `--table`, `-o` (`-` for stdout). Python:
+  `schema.export_schema()`, `schema.to_ddl()`.
 - **Schema-aware checks (optional).** With a schema, three more rules run with no LLM: `join_fanout` (warning:
   SUM / AVG / COUNT(col) over rows a join repeats, because a joined table is not joined on one of its keys),
   `unknown_column` (invalid) and `unknown_table` (warning). The schema is found automatically:
