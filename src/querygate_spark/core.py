@@ -175,7 +175,7 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
         infer_keys = os.environ.get("QUERYGATE_INFER_KEYS", "").strip().lower() in ("1", "true", "yes", "on")
     need = schema_rules.tables_needing_keys(tree, sch) if infer_keys and tree is not None else []
     if need:
-        guesses = _guess_keys(s, sql, need, sch, trace, lat)
+        guesses = _guess_keys(s, sql, need, sch, trace, lat, schema_rules.referenced_tables(tree))
         if guesses:
             guessed = schema_rules.GuessedSchema(sch, guesses)
             have = {f.token for f in findings if f.rule == "join_fanout"}
@@ -204,17 +204,22 @@ def _schema_stage(schema, tree, trace):
     return sch, tables, note
 
 
-def _guess_keys(s: Settings, sql: str, tables: list, sch, trace, lat):
+def _guess_keys(s: Settings, sql: str, tables: list, sch, trace, lat, all_tables=None):
     """Optional LLM call (0.7): infer the keys of tables that have none in the schema, so the
     join_fanout rule can decide fan-out for them. The model states facts; it gives no verdict.
     Returns {table: [[col, ...], ...]} or None. Never raises."""
     rec = {"stage": "keys", "prompt": "key guesser", "model": s.model, "tables": list(tables)}
     trace.append(rec)
     lines = []
-    for n in tables:
+    for n in all_tables or tables:
         t = sch.lookup(n) if sch is not None else None
         cols = ", ".join(t.columns) if t is not None and t.columns else "columns not listed"
-        lines.append(f"- {n}: {cols}")
+        if n in tables:
+            what = "keys needed"
+        else:
+            what = "unique keys: " + ("; ".join("(" + ", ".join(sorted(k)) + ")" for k in t.keys)
+                                      if t is not None and t.keys else "not known")
+        lines.append(f"- {n} ({what}): {cols}")
     t1 = time.perf_counter()
     try:
         out = llm.complete_ex(KEY_GUESSER_PROMPT, f"{sql}\n\nTables:\n" + "\n".join(lines), s)

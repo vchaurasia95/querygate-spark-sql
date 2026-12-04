@@ -47,7 +47,7 @@ def test_inferred_keys_with_schema_flag_fanout(fake_litellm):
     st = next(t for t in r.trace if t["stage"] == "keys")
     assert st["tables"] == ["events"] and st["keys"] == {"events": [["event_id"]]}
     user = fake_litellm.calls[0]["messages"][-1]["content"]
-    assert "- events: event_id, order_id, kind" in user
+    assert "- events (keys needed): event_id, order_id, kind" in user and "- orders (unique keys: (order_id)): " in user
 
 
 def test_inferred_keys_without_schema(fake_litellm):
