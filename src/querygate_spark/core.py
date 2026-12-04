@@ -169,6 +169,16 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
                             trace, lat, secrets, user_extra=schema_note))
 
 
+FANOUT_NOTE = (
+    "How to judge join fan-out with this schema: a join to a table whose join columns are not one of its unique "
+    "keys repeats the other side's rows. That changes an answer only when a duplicate-sensitive aggregate "
+    "(SUM, AVG, COUNT of a column, COUNT(*) meant as an entity count) reads those repeated rows. It is not a "
+    "problem when: the aggregate uses DISTINCT (e.g. COUNT(DISTINCT id)); the many-side table is aggregated "
+    "before the join (a CTE or subquery with GROUP BY on the join key); the aggregate sums the many side itself "
+    "(e.g. SUM(lines.qty) per order); or no aggregate runs after the join (rows are only listed, possibly with "
+    "SELECT DISTINCT). Warn about fan-out only if a repeated row actually reaches such an aggregate.")
+
+
 def _schema_stage(schema, tree, trace):
     """Resolve the schema and describe the referenced tables. Returns (schema, tables, llm_note)."""
     sch = resolve_schema(schema)
@@ -181,7 +191,9 @@ def _schema_stage(schema, tree, trace):
     trace.append({"stage": "schema", "source": sch.source, "tables": tables, "found": found,
                   "missing": [t for t in tables if t not in found]})
     desc = sch.describe(found)
-    note = ("Schema of the tables this query reads (columns and unique keys):\n" + desc) if desc else None
+    note = None
+    if desc:
+        note = ("Schema of the tables this query reads (columns and unique keys):\n" + desc + "\n\n" + FANOUT_NOTE)
     return sch, tables, note
 
 
