@@ -2,6 +2,13 @@
 
 All notable changes to `querygate-spark`.
 
+## Unreleased
+- `join_fanout`: a derived table filtered to the first `ROW_NUMBER()` of each partition (`rn = 1`, `rn <= 1`, or
+  `QUALIFY ROW_NUMBER() ... = 1`) is keyed by its PARTITION BY columns. The common "latest row per user" dedup no
+  longer raises a false fan-out warning when the base table's key passes through (`SELECT *, ROW_NUMBER() ...`),
+  and a dedup at a finer grain than the join (PARTITION BY user_id, country; joined on user_id) is now caught.
+  `RANK()` / `DENSE_RANK()` = 1 is not treated as unique (ties).
+
 ## 0.7.1 (2026-12-04)
 - `join_fanout` message: the joined table's key is no longer printed in double parentheses
   ("does not fix its key (item_id)"; several keys: "one of its keys (a) or (b)").

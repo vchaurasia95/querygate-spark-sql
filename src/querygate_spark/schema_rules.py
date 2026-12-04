@@ -47,25 +47,50 @@ class _Source:
         self.columns = columns      # set of lower-case names, or None if unknown
         self.keys = keys or []      # list of frozenset; empty = unknown
         self.kind = kind            # "table" | "derived" | "unknown"
+        self.ranks = {}             # ROW_NUMBER() column -> frozenset of its PARTITION BY columns
 
 
 def _table_name(t: exp.Table) -> str:
     return ".".join(p.name for p in t.parts)
 
 
+def _first_row_filter(p):
+    """The expression a predicate keeps at 1 (x = 1, x <= 1, x < 2), or None."""
+    def one(e, n=1):
+        return isinstance(e, exp.Literal) and not e.is_string and e.name == str(n)
+    if isinstance(p, exp.EQ):
+        if one(p.right):
+            return p.left
+        if one(p.left):
+            return p.right
+    if isinstance(p, exp.LTE) and one(p.right) or isinstance(p, exp.GTE) and one(p.left):
+        return p.left if isinstance(p, exp.LTE) else p.right
+    if isinstance(p, exp.LT) and one(p.right, 2) or isinstance(p, exp.GT) and one(p.left, 2):
+        return p.left if isinstance(p, exp.LT) else p.right
+    return None
+
+
+def _row_number_partition(e):
+    """PARTITION BY expressions of ROW_NUMBER() OVER (...), or None for any other expression.
+    RANK() and DENSE_RANK() are left out: ties give several rows rank 1."""
+    if isinstance(e, exp.Window) and isinstance(e.this, exp.RowNumber):
+        return list(e.args.get("partition_by") or [])
+    return None
+
+
 def _derived_info(scope: Scope, schema):
-    """Columns and keys of a derived table (subquery or CTE) from its SELECT."""
+    """Columns, keys and ROW_NUMBER() columns of a derived table (subquery or CTE)."""
     sel = scope.expression
     if not isinstance(sel, exp.Select):
-        return None, []
+        return None, [], {}
     inner = {a: _source(a, s, schema) for a, (_, s) in scope.selected_sources.items()}
-    outs, origin = set(), {}
+    outs, origin, own_rank = set(), {}, {}
     for p in sel.expressions:
         if isinstance(p, exp.Star) or (isinstance(p, exp.Column) and isinstance(p.this, exp.Star)):
             srcs = [inner[p.table]] if isinstance(p, exp.Column) and p.table in inner else list(inner.values())
             for s in srcs:
                 if s.columns is None:
-                    return None, []
+                    return None, [], {}
                 for c in s.columns:
                     outs.add(c)
                     origin[c] = (s.alias, c)
@@ -77,7 +102,55 @@ def _derived_info(scope: Scope, schema):
         col = p.this if isinstance(p, exp.Alias) else p
         if isinstance(col, exp.Column):
             origin[name] = (col.table, col.name.lower())
+        elif _row_number_partition(col) is not None:
+            own_rank[name] = _row_number_partition(col)
+
+    def out_of(alias, c):
+        """Output name that projects column c of inner source alias (or of any source)."""
+        for out, (t, oc) in origin.items():
+            if oc == c and (not alias or not t or t == alias):
+                return out
+        return None
+
+    def outs_of(exprs, alias=None):
+        names = set()
+        for e in exprs:
+            if isinstance(e, str):
+                n = out_of(alias, e)
+            elif isinstance(e, exp.Column):
+                n = out_of(e.table or alias, e.name.lower())
+            else:
+                n = None
+            if n is None:
+                return None
+            names.add(n)
+        return frozenset(names)
+
+    ranks = {n: k for n, part in own_rank.items() if (k := outs_of(part)) is not None}
+    joined = bool(sel.args.get("joins"))
     keys = []
+    single = next(iter(inner.values())) if len(inner) == 1 and not joined else None
+    if single is not None and sel.args.get("group") is None:
+        for rn, part in single.ranks.items():  # ROW_NUMBER() column passed through
+            out, k = out_of(single.alias, rn), outs_of(part, single.alias)
+            if out is not None and k is not None:
+                ranks[out] = k
+    # rows filtered to the first ROW_NUMBER() of each partition are unique on its PARTITION BY
+    where, qualify = sel.args.get("where"), sel.args.get("qualify")
+    filters = [(p, False) for p in _conjuncts(where.this if where is not None else None)]
+    filters += [(p, True) for p in _conjuncts(qualify.this if qualify is not None else None)]
+    for p, after_window in filters:
+        x = _first_row_filter(p)
+        k = None
+        if _row_number_partition(x) is not None and after_window:
+            k = outs_of(_row_number_partition(x))
+        elif isinstance(x, exp.Column) and after_window and not x.table and x.name.lower() in ranks:
+            k = ranks[x.name.lower()]
+        elif isinstance(x, exp.Column) and not after_window and single is not None:
+            if (not x.table or x.table == single.alias) and x.name.lower() in single.ranks:
+                k = outs_of(single.ranks[x.name.lower()], single.alias)
+        if k is not None:
+            keys.append(k)
     if sel.args.get("distinct"):
         keys.append(frozenset(outs))
     group = sel.args.get("group")
@@ -105,7 +178,7 @@ def _derived_info(scope: Scope, schema):
         for k in s.keys:
             if all(c in back for c in k):
                 keys.append(frozenset(back[c] for c in k))
-    return outs, keys
+    return outs, keys, ranks
 
 
 def _source(alias, src, schema) -> _Source:
@@ -116,8 +189,10 @@ def _source(alias, src, schema) -> _Source:
             return _Source(alias, name)
         return _Source(alias, name, t, set(t.columns) or None, list(t.keys), "table")
     if isinstance(src, Scope):
-        cols, keys = _derived_info(src, schema)
-        return _Source(alias, None, None, cols, keys, "derived")
+        cols, keys, ranks = _derived_info(src, schema)
+        out = _Source(alias, None, None, cols, keys, "derived")
+        out.ranks = ranks
+        return out
     return _Source(alias)
 
 
@@ -192,6 +267,12 @@ def _fanout(scope: Scope, sources: dict, findings: list):
                 if a != alias and s.columns is not None and name in s.columns:
                     uf.union(f"{a}.{name}", f"{alias}.{name}")
     for p in preds:
+        x = _first_row_filter(p)
+        if isinstance(x, exp.Column):
+            a = _resolve(x, sources)
+            part = sources[a].ranks.get(x.name.lower()) if a else None
+            if part is not None and part not in sources[a].keys:
+                sources[a].keys = sources[a].keys + [part]  # rn = 1 keeps one row per partition
         if not isinstance(p, (exp.EQ, exp.NullSafeEQ)):
             continue
         sides = []
