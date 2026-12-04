@@ -2,6 +2,10 @@
 
 All notable changes to `querygate-spark`.
 
+## Unreleased
+- `join_fanout` message: the joined table's key is no longer printed in double parentheses
+  ("does not fix its key (item_id)"; several keys: "one of its keys (a) or (b)").
+
 ## 0.7.0 (2026-12-04)
 - **Keys from dbt.** In a dbt project folder (`dbt_project.yml`), `target/manifest.json` is read automatically: keys
   from `unique` and dbt_utils `unique_combination_of_columns` tests (not ones with a `where`), and `primary_key` /

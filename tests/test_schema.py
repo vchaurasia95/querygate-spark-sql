@@ -155,7 +155,8 @@ def test_no_fanout(sql, schema):
 def test_fanout_message_names_tables_and_key(schema):
     r = validate(FANOUT[0], mode="rules", schema=schema)
     msg = next(m.text for m in r.messages if m.rule == "join_fanout")
-    assert "SUM(o.amount)" in msg and "order_items" in msg and "(item_id)" in msg
+    assert "SUM(o.amount)" in msg and "order_items" in msg and "does not fix its key (item_id), so" in msg
+    assert "((" not in msg
 
 
 def test_no_schema_means_no_schema_rules(schema):
