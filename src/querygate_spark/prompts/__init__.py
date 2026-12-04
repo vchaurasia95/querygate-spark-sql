@@ -5,9 +5,10 @@ import re
 
 from .error_interpreter import ERROR_INTERPRETER_PROMPT
 from .fix_suggester import FIX_SUGGESTER_PROMPT
+from .key_guesser import KEY_GUESSER_PROMPT
 from .model_validator import MODEL_VALIDATOR_PROMPT
 
-__all__ = ["MODEL_VALIDATOR_PROMPT", "ERROR_INTERPRETER_PROMPT", "FIX_SUGGESTER_PROMPT", "render",
+__all__ = ["MODEL_VALIDATOR_PROMPT", "ERROR_INTERPRETER_PROMPT", "FIX_SUGGESTER_PROMPT", "KEY_GUESSER_PROMPT", "render",
            "MODEL_VALIDATOR_DESCRIPTION", "ERROR_INTERPRETER_DESCRIPTION", "identity"]
 
 # Agent descriptions used by the benchmarked ADK agents (ADK prepends an

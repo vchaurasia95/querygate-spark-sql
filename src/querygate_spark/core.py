@@ -21,6 +21,7 @@ the raw LLM response and the messages (see redact.py).
 """
 from __future__ import annotations
 
+import os
 import re
 import time
 
@@ -30,7 +31,7 @@ from . import llm, redact, rules, schema_rules
 from .config import Settings, key_source, llm_available, resolve, safe_url
 from .parser import validate_sql_syntax
 from .prompts import (ERROR_INTERPRETER_DESCRIPTION, ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_PROMPT,
-                      FIX_SUGGESTER_PROMPT, MODEL_VALIDATOR_DESCRIPTION, MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_PROMPT,
+                      FIX_SUGGESTER_PROMPT, KEY_GUESSER_PROMPT, MODEL_VALIDATOR_DESCRIPTION, MODEL_VALIDATOR_NAME, MODEL_VALIDATOR_PROMPT,
                       identity, render)
 from .result import EXIT_CODES, Message, Result
 from .schema import resolve_schema
@@ -52,7 +53,7 @@ def _system(prompt: str, state: dict, name: str, description: str) -> str:
 
 
 def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, timeout=None, suggest=None,
-             schema=None) -> Result:
+             schema=None, infer_keys=None) -> Result:
     """Validate one Spark SQL query and return a Result.
 
     mode: "auto" (default; LLM if a model and key are available, else rules-only),
@@ -65,6 +66,10 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
           .json, .yaml), or CREATE TABLE text; False turns it off. Default: QUERYGATE_SCHEMA,
           then querygate-schema.{sql,json,yaml,yml} in the current directory, then an active
           SparkSession's catalog (see schema.py). Without one, these rules do not run.
+    infer_keys: True (LLM mode only) asks the LLM which columns identify a row of tables that
+          have no key in the schema, or of every table when there is no schema, when a query
+          aggregates over a join that reads one. The join_fanout rule then decides from those
+          keys. One extra call for such queries; default False, env QUERYGATE_INFER_KEYS.
     Other settings fall back to QUERYGATE_* environment variables (see config.py).
     The returned Result.trace lists what each stage did (see module docstring).
     """
@@ -165,7 +170,20 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
         trace.append({"stage": "llm", "skipped": f"rules-only mode ({reason})"})
         trace.append({"stage": "merge", "kept": [f"rules:{m.rule}" for m in rule_warnings], "dropped": []})
         return finish(Result("warning" if rule_warnings else "valid", rule_warnings, stage="rules", mode="rules"))
-    owns_fanout = schema_rules.covers_fanout(tree, sch)
+    guessed = None
+    if infer_keys is None:
+        infer_keys = os.environ.get("QUERYGATE_INFER_KEYS", "").strip().lower() in ("1", "true", "yes", "on")
+    need = schema_rules.tables_needing_keys(tree, sch) if infer_keys and tree is not None else []
+    if need:
+        guesses = _guess_keys(s, sql, need, sch, trace, lat)
+        if guesses:
+            guessed = schema_rules.GuessedSchema(sch, guesses)
+            have = {f.token for f in findings if f.rule == "join_fanout"}
+            new = [f for f in schema_rules.check(tree, guessed, fanout_only=True)
+                   if f.rule == "join_fanout" and f.token not in have]
+            findings += new
+            rule_warnings += [Message("rules", "warning", f.message, f.rule) for f in new]
+    owns_fanout = schema_rules.covers_fanout(tree, guessed if guessed is not None else sch)
     return finish(_call_llm("model_validator", s, sql, {"sql_to_validate": sql}, findings, rule_warnings,
                             trace, lat, secrets, user_extra=schema_note, rule_owns_fanout=owns_fanout))
 
@@ -184,6 +202,38 @@ def _schema_stage(schema, tree, trace):
     desc = sch.describe(found)
     note = ("Schema of the tables this query reads (columns and unique keys):\n" + desc) if desc else None
     return sch, tables, note
+
+
+def _guess_keys(s: Settings, sql: str, tables: list, sch, trace, lat):
+    """Optional LLM call (0.7): infer the keys of tables that have none in the schema, so the
+    join_fanout rule can decide fan-out for them. The model states facts; it gives no verdict.
+    Returns {table: [[col, ...], ...]} or None. Never raises."""
+    rec = {"stage": "keys", "prompt": "key guesser", "model": s.model, "tables": list(tables)}
+    trace.append(rec)
+    lines = []
+    for n in tables:
+        t = sch.lookup(n) if sch is not None else None
+        cols = ", ".join(t.columns) if t is not None and t.columns else "columns not listed"
+        lines.append(f"- {n}: {cols}")
+    t1 = time.perf_counter()
+    try:
+        out = llm.complete_ex(KEY_GUESSER_PROMPT, f"{sql}\n\nTables:\n" + "\n".join(lines), s)
+    except Exception as e:
+        lat["keys"] = (time.perf_counter() - t1) * 1000
+        rec.update(ms=round(lat["keys"], 1), error=f"{type(e).__name__}: {str(e)[:300]}")
+        return None
+    lat["keys"] = (time.perf_counter() - t1) * 1000
+    obj, how = llm.extract_json_info(out["text"])
+    keys = obj.get("keys") if isinstance(obj, dict) else None
+    clean = {}
+    if isinstance(keys, dict):
+        for name, ks in keys.items():
+            if isinstance(ks, list):
+                clean[str(name)] = [[str(c) for c in k] for k in ks
+                                    if isinstance(k, list) and k and all(isinstance(c, str) for c in k)]
+    rec.update(ms=round(lat["keys"], 1), usage=out.get("usage"), json_parse=how or "failed", keys=clean,
+               raw=out["text"])
+    return clean or None
 
 
 def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets, user_extra=None,

@@ -49,7 +49,7 @@ def fake_litellm(monkeypatch):
     fake = FakeLiteLLM()
     monkeypatch.setitem(sys.modules, "litellm", fake)
     for var in ("QUERYGATE_MODEL", "QUERYGATE_MODE", "QUERYGATE_API_KEY", "QUERYGATE_API_BASE",
-                "QUERYGATE_TIMEOUT", "QUERYGATE_SUGGEST"):
+                "QUERYGATE_TIMEOUT", "QUERYGATE_SUGGEST", "QUERYGATE_INFER_KEYS"):
         monkeypatch.delenv(var, raising=False)
     return fake
 

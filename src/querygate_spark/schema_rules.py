@@ -47,6 +47,7 @@ class _Source:
         self.columns = columns      # set of lower-case names, or None if unknown
         self.keys = keys or []      # list of frozenset; empty = unknown
         self.kind = kind            # "table" | "derived" | "unknown"
+        self.guessed = False        # keys came from the LLM (GuessedSchema), not the schema
 
 
 def _table_name(t: exp.Table) -> str:
@@ -111,10 +112,12 @@ def _derived_info(scope: Scope, schema):
 def _source(alias, src, schema) -> _Source:
     if isinstance(src, exp.Table):
         name = _table_name(src)
-        t = schema.lookup(name)
+        t = schema.lookup(name) if schema is not None else None
         if t is None:
             return _Source(alias, name)
-        return _Source(alias, name, t, set(t.columns) or None, list(t.keys), "table")
+        src_ = _Source(alias, name, t, set(t.columns) or None, list(t.keys), "table")
+        src_.guessed = getattr(t, "guessed", False)
+        return src_
     if isinstance(src, Scope):
         cols, keys = _derived_info(src, schema)
         return _Source(alias, None, None, cols, keys, "derived")
@@ -265,7 +268,9 @@ def _fanout(scope: Scope, sources: dict, findings: list):
             "join_fanout", "warning",
             f"{fn} aggregates rows of {what}, but the join to {yname} does not fix one of its keys "
             f"({ykeys}), so each {what} row can appear once per matching {yname} row and is "
-            f"counted several times. Aggregate {yname} before joining, or join on its key.",
+            f"counted several times. Aggregate {yname} before joining, or join on its key."
+            + (f" (The keys of {yname} were inferred by the LLM; add them to the schema to confirm.)"
+               if y.guessed else ""),
             fn))
 
 
@@ -298,8 +303,9 @@ def _unknowns(scope: Scope, sources: dict, findings: list):
                                     f"(per the schema). Spark fails with UNRESOLVED_COLUMN.", col.name))
 
 
-def check(tree, schema) -> list:
-    """Findings that need the schema. Never raises."""
+def check(tree, schema, fanout_only=False) -> list:
+    """Findings that need the schema. Never raises. fanout_only: only join_fanout (used with a
+    GuessedSchema, whose tables are not a real schema)."""
     findings = []
     try:
         scopes = traverse_scope(tree)
@@ -310,7 +316,8 @@ def check(tree, schema) -> list:
             sources = {a: _source(a, s, schema) for a, (_, s) in scope.selected_sources.items()
                        if not (isinstance(s, Scope) and s.is_udtf)}
             _fanout(scope, sources, findings)
-            _unknowns(scope, sources, findings)
+            if not fanout_only:
+                _unknowns(scope, sources, findings)
         except Exception:
             continue
     seen, out = set(), []
@@ -325,6 +332,70 @@ def check(tree, schema) -> list:
 # How an LLM warning talks about join fan-out (see covers_fanout).
 FANOUT_TEXT = re.compile(r"fan.?out|duplicat|double.?count|over.?count|inflat|one-to-many|many-to-many"
                          r"|more than once|repeat\w*\s+(?:\w+\s+)?rows?", re.I)
+
+
+class GuessedSchema:
+    """A schema plus keys the LLM inferred for tables the schema has no key for (or does not
+    have at all). The base schema's keys always win; `base` may be None."""
+
+    def __init__(self, base, guesses: dict):
+        self.base = base
+        self.guesses = {k.lower(): [frozenset(c.lower() for c in key) for key in v if key]
+                        for k, v in (guesses or {}).items()}
+        self.guesses = {k: v for k, v in self.guesses.items() if v}
+
+    def _guess(self, name):
+        n = name.lower()
+        if n in self.guesses:
+            return self.guesses[n]
+        short = n.rsplit(".", 1)[-1]
+        hits = [v for k, v in self.guesses.items() if k.rsplit(".", 1)[-1] == short]
+        return hits[0] if len(hits) == 1 else None
+
+    def lookup(self, name):
+        from .schema import Table
+        t = self.base.lookup(name) if self.base is not None else None
+        if t is not None and t.keys:
+            return t
+        g = self._guess(name)
+        if g is None:
+            return t
+        cols = dict(t.columns) if t is not None else {}
+        if cols:
+            g = [k for k in g if k <= set(cols)]
+            if not g:
+                return t
+        out = Table(t.name if t is not None else name.lower(), cols, list(g))
+        out.guessed = True
+        return out
+
+
+def tables_needing_keys(tree, schema) -> list:
+    """Base tables with no known key in a FROM clause that joins two or more sources and adds
+    up values with SUM / AVG / COUNT(col) (no DISTINCT). Their keys decide join fan-out, so the
+    LLM is asked to infer them. Empty when every such table has a key."""
+    out = []
+    try:
+        scopes = traverse_scope(tree)
+    except Exception:
+        return out
+    for scope in scopes:
+        sel = scope.expression
+        srcs = scope.selected_sources
+        if not isinstance(sel, exp.Select) or len(srcs) < 2:
+            continue
+        aggs = [a for a in sel.find_all(*_DUP_SENSITIVE)
+                if a.find_ancestor(exp.Select) is sel and not a.find_ancestor(exp.Window)
+                and a.this is not None and not isinstance(a.this, (exp.Distinct, exp.Star))]
+        if not aggs:
+            continue
+        for _, s in srcs.values():
+            if isinstance(s, exp.Table):
+                n = _table_name(s)
+                t = schema.lookup(n) if schema is not None else None
+                if (t is None or not t.keys) and n not in out:
+                    out.append(n)
+    return out
 
 
 def covers_fanout(tree, schema) -> bool:

@@ -56,6 +56,9 @@ def main(argv=None) -> int:
                          "Enables the join fan-out, unknown column and unknown table checks "
                          "(env QUERYGATE_SCHEMA; default ./querygate-schema.* if present)")
     sg.add_argument("--no-schema", action="store_true", help="ignore any schema file or Spark catalog")
+    c.add_argument("--infer-keys", dest="infer_keys", action="store_const", const=True, default=None,
+                   help="LLM mode: ask the LLM for the keys of tables with no known key, so the join fan-out "
+                        "check also covers them (extra call for such queries; env QUERYGATE_INFER_KEYS)")
     g = c.add_mutually_exclusive_group()
     g.add_argument("--suggest", dest="suggest", action="store_const", const=True, default=None,
                    help="when the LLM raises a warning, make one more LLM call for a suggested fix "
@@ -88,7 +91,8 @@ def main(argv=None) -> int:
             continue
         try:
             res = validate(sql, model=a.model, mode=a.mode, api_base=a.api_base, timeout=a.timeout,
-                           suggest=a.suggest, schema=False if a.no_schema else a.schema)
+                           suggest=a.suggest, schema=False if a.no_schema else a.schema,
+                           infer_keys=a.infer_keys)
         except ValueError as e:  # bad configuration
             print(f"querygate: {e}", file=sys.stderr)
             return EXIT_CODES["error"]
@@ -186,6 +190,14 @@ def format_trace(name: str, trace: list, level: int = 1) -> list:
                 raw = r["raw"]
                 cut = f"\n    ... [truncated, {len(raw)} chars total]" if len(raw) > RAW_LIMIT else ""
                 out.append("    raw response:\n      " + raw[:RAW_LIMIT].replace("\n", "\n      ") + cut)
+        elif st == "keys":
+            out.append(f"  keys: asked {r['model']} for the keys of {', '.join(r['tables'])}"
+                       + (f" ({r['ms']:.0f} ms)" if "ms" in r else ""))
+            if r.get("error"):
+                out.append(f"    error: {r['error']}")
+            else:
+                for t, ks in (r.get("keys") or {}).items():
+                    out.append(f"    {t}: " + ("; ".join("(" + ", ".join(k) + ")" for k in ks) or "no key"))
         elif st == "suggest":
             if r.get("skipped"):
                 out.append(f"  suggest: skipped ({r['skipped']})")
