@@ -2,7 +2,7 @@
 
 All notable changes to `querygate-spark`.
 
-## Unreleased
+## 0.7.1 (2026-12-04)
 - `join_fanout` message: the joined table's key is no longer printed in double parentheses
   ("does not fix its key (item_id)"; several keys: "one of its keys (a) or (b)").
 
