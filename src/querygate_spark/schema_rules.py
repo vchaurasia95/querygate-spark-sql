@@ -263,8 +263,9 @@ def _fanout(scope: Scope, sources: dict, findings: list):
         fn = agg.sql(dialect="spark")
         findings.append(Finding(
             "join_fanout", "warning",
-            f"{fn} aggregates rows of {what}, but the join to {yname} does not fix one of its keys "
-            f"({ykeys}), so each {what} row can appear once per matching {yname} row and is "
+            f"{fn} aggregates rows of {what}, but the join to {yname} does not fix "
+            + (f"its key {ykeys}" if len(y.keys) == 1 else f"one of its keys {ykeys}")
+            + f", so each {what} row can appear once per matching {yname} row and is "
             f"counted several times. Aggregate {yname} before joining, or join on its key.",
             fn))
 

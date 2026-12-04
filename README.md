@@ -229,8 +229,8 @@ CREATE TABLE order_items (item_id BIGINT, order_id BIGINT, qty INT, PRIMARY KEY 
 ```text
 $ querygate check --mode rules fanout.sql
 fanout.sql: WARNING  (stage: rules, mode: rules)
-  - [rules] SUM(o.amount) aggregates rows of orders, but the join to order_items does not fix one of its keys
-    ((item_id)), so each orders row can appear once per matching order_items row and is counted several times. ...
+  - [rules] SUM(o.amount) aggregates rows of orders, but the join to order_items does not fix its key
+    (item_id), so each orders row can appear once per matching order_items row and is counted several times. ...
 ```
 
 A table with no known key is never reported, so a missing key means a missed warning, not a false one. Row counts
