@@ -165,8 +165,9 @@ def validate(sql: str, *, model=None, mode=None, api_key=None, api_base=None, ti
         trace.append({"stage": "llm", "skipped": f"rules-only mode ({reason})"})
         trace.append({"stage": "merge", "kept": [f"rules:{m.rule}" for m in rule_warnings], "dropped": []})
         return finish(Result("warning" if rule_warnings else "valid", rule_warnings, stage="rules", mode="rules"))
+    owns_fanout = schema_rules.covers_fanout(tree, sch)
     return finish(_call_llm("model_validator", s, sql, {"sql_to_validate": sql}, findings, rule_warnings,
-                            trace, lat, secrets, user_extra=schema_note))
+                            trace, lat, secrets, user_extra=schema_note, rule_owns_fanout=owns_fanout))
 
 
 def _schema_stage(schema, tree, trace):
@@ -185,8 +186,11 @@ def _schema_stage(schema, tree, trace):
     return sch, tables, note
 
 
-def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets, user_extra=None) -> Result:
-    """Call the model validator or error interpreter and build the Result."""
+def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets, user_extra=None,
+              rule_owns_fanout=False) -> Result:
+    """Call the model validator or error interpreter and build the Result.
+    rule_owns_fanout: every table has known keys, so an LLM warning about join fan-out is
+    dropped and the join_fanout rule's result stands."""
     if which == "error_interpreter":
         prompt, name, desc = ERROR_INTERPRETER_PROMPT, ERROR_INTERPRETER_NAME, ERROR_INTERPRETER_DESCRIPTION
     else:
@@ -240,7 +244,10 @@ def _call_llm(which, s, sql, state, findings, base_msgs, trace, lat, secrets, us
         w = obj.get("warning_message") or obj.get("summary")
         tokens = [str(f.token).lower() for f in findings if f.severity == "warning"]
         hit = next((t for t in tokens if t and len(t) > 2 and t in (w or "").lower()), None)
-        if w and not hit:
+        if w and not hit and rule_owns_fanout and schema_rules.FANOUT_TEXT.search(w):
+            dropped.append("llm:warning (join fan-out is decided by the join_fanout rule: "
+                           "every table has known keys)")
+        elif w and not hit:
             llm_msg = Message("llm", "warning", _clean(w))
             msgs.append(llm_msg)
             kept.append("llm:warning")

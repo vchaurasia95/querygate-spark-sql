@@ -14,6 +14,8 @@
 """
 from __future__ import annotations
 
+import re
+
 from sqlglot import exp
 from sqlglot.optimizer.scope import Scope, traverse_scope
 
@@ -318,6 +320,28 @@ def check(tree, schema) -> list:
             seen.add(k)
             out.append(f)
     return out
+
+
+# How an LLM warning talks about join fan-out (see covers_fanout).
+FANOUT_TEXT = re.compile(r"fan.?out|duplicat|double.?count|over.?count|inflat|one-to-many|many-to-many"
+                         r"|more than once|repeat\w*\s+(?:\w+\s+)?rows?", re.I)
+
+
+def covers_fanout(tree, schema) -> bool:
+    """True when every base table the query reads is in the schema with at least one key.
+    The join_fanout rule then decides fan-out on its own, and core drops an LLM warning about
+    it (on the benchmark the LLM flagged correct queries that already used DISTINCT or
+    pre-aggregation, while the rule had no false alarms)."""
+    if schema is None or tree is None:
+        return False
+    tables = referenced_tables(tree)
+    if not tables:
+        return False
+    for name in tables:
+        t = schema.lookup(name)
+        if t is None or not t.keys:
+            return False
+    return True
 
 
 def referenced_tables(tree) -> list:

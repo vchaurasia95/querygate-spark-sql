@@ -32,6 +32,21 @@ Schemas:
 For comparison: 0.6 in LLM mode (gemini-2.5-flash, SQL only, no schema) named fan-out in 6 of 69 trapped and 2 of 69
 clean BIRD dev queries.
 
+LLM mode with the schema (gemini-2.5-flash), counting queries with a fan-out warning from the rule or the LLM:
+
+| Set | LLM decides too | Rule owns fan-out when keys are known |
+|---|---|---|
+| BIRD dev trapped | 55 / 69 | 53 / 69 |
+| BIRD dev clean | 8 / 69 | 1 / 69 |
+| GrainTraps trapped | 31 / 56 | 28 / 56 |
+| GrainTraps clean | 22 / 59 | 0 / 59 |
+
+Most of the LLM's false fan-out warnings were on queries that already fixed it with DISTINCT or pre-aggregation, or
+joined back for attributes with no aggregate after the join. A prompt note listing those cases did not help (34 to 35
+false warnings): the model often said the query was safe and warned anyway. So when every table has a key, QueryGate
+drops LLM fan-out warnings. The right column replays the same LLM responses with that filter. The one remaining
+clean BIRD warning reads a table with no declared key, where the LLM still decides.
+
 GrainTraps by trap type, with DDL:
 
 | Trap | trapped | clean |

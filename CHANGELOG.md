@@ -10,7 +10,8 @@ All notable changes to `querygate-spark`.
   only is fine), `QUERYGATE_SCHEMA`, or an active SparkSession's catalog (only the tables a query reads, cached;
   Unity Catalog key constraints). Explicit: `validate(sql, schema=...)`, `--schema PATH`, `--no-schema`. In LLM mode
   the schema of the referenced tables follows the SQL in the user message; the detection prompt is unchanged.
-  Without a schema nothing changes. `-v` shows a `schema` stage.
+  When every table the query reads has a known key, an LLM warning about fan-out is dropped and the `join_fanout`
+  rule decides alone. Without a schema nothing changes. `-v` shows a `schema` stage.
 - **Benchmark (`benchmark/fanout`):** misqal's external fan-out benchmarks (arXiv:2611.29009). With declared keys, rules
   mode flags 53 of 69 trapped BIRD-FanOut dev queries and 0 of 69 corrected ones (0.6: 0 of 69; LLM mode without a
   schema: 6 of 69). GrainTraps: 28 of 56 trapped, 0 of 59 clean.

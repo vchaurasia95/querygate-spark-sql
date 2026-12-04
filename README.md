@@ -229,7 +229,10 @@ A table with no known key is never reported, so a missing key means a missed war
 (`COUNT(*)`, `SUM(CASE WHEN ... THEN 1 ELSE 0 END)`) and DISTINCT aggregates are not reported: counting joined rows is
 usually intended. The check is static: it says rows *can* repeat under the declared keys, not that they did today.
 In LLM mode the model also gets the columns and keys of the tables the query reads, after the SQL (the detection
-prompt is unchanged). Without a schema nothing changes.
+prompt is unchanged). When every table the query reads has a known key, the `join_fanout` rule decides fan-out on
+its own: an LLM warning about fan-out or duplicated rows is dropped (`-v` shows it under `merge`), and other LLM
+warnings are kept. On the benchmark the LLM flagged correct queries that already used DISTINCT or pre-aggregation,
+while the rule did not. Without a schema nothing changes.
 
 ### Text-to-SQL agents (LangChain)
 

@@ -205,3 +205,42 @@ def test_llm_input_unchanged_without_schema(fake_litellm):
     validate("SELECT o.amount FROM orders o", mode="llm", schema=False)
     user = next(m["content"] for m in fake_litellm.calls[-1]["messages"] if m["role"] == "user")
     assert user == "SELECT o.amount FROM orders o"
+
+
+# ---- the rule owns fan-out when every table has known keys --------------------------
+def _llm_warns(fake, text):
+    fake.queue = [json.dumps({"isValidSQL": True, "summary": "ok", "warning": True, "warning_message": text})]
+
+
+SAFE_DISTINCT = "SELECT COUNT(DISTINCT c.id) FROM customers c JOIN orders o ON o.customer_id = c.id"
+
+
+def test_llm_fanout_warning_dropped_when_all_tables_have_keys(fake_litellm, schema):
+    _llm_warns(fake_litellm, "Joining orders causes a fan-out, but COUNT(DISTINCT c.id) avoids duplicate counting.")
+    r = validate(SAFE_DISTINCT, mode="llm", schema=schema)
+    assert r.verdict == "valid" and r.messages == []
+    merge = next(t for t in r.trace if t["stage"] == "merge")
+    assert any("join_fanout rule" in d for d in merge["dropped"])
+
+
+def test_rule_fanout_still_reported_in_llm_mode(fake_litellm, schema):
+    _llm_warns(fake_litellm, "Each order row is duplicated per item, inflating SUM(o.amount).")
+    r = validate(FANOUT[0], mode="llm", schema=schema)
+    assert [m.rule for m in r.messages] == ["join_fanout"]
+
+
+def test_other_llm_warnings_kept(fake_litellm, schema):
+    _llm_warns(fake_litellm, "c.name may be NULL, so those customers are silently dropped from the result.")
+    r = validate(SAFE_DISTINCT, mode="llm", schema=schema)
+    assert r.verdict == "warning" and r.messages[0].source == "llm"
+
+
+def test_llm_fanout_kept_when_a_table_has_no_keys(fake_litellm, schema):
+    _llm_warns(fake_litellm, "events has several rows per order, so SUM(o.amount) is double counted.")
+    r = validate("SELECT SUM(o.amount) FROM orders o JOIN events e ON e.order_id = o.order_id", mode="llm", schema=schema)
+    assert r.verdict == "warning" and r.messages[0].source == "llm"
+
+
+def test_llm_fanout_kept_without_schema(fake_litellm):
+    _llm_warns(fake_litellm, "Joining orders causes a fan-out.")
+    assert validate(SAFE_DISTINCT, mode="llm", schema=False).verdict == "warning"
