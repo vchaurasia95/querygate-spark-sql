@@ -9,6 +9,8 @@
     querygate check --schema schema.sql query.sql   # tables, columns, keys (default: QUERYGATE_SCHEMA or
                                                     # ./querygate-schema.{sql,json,yaml,yml} if present)
 
+    querygate schema export --database sales   # write querygate-schema.sql from the Spark catalog
+
 Exit code (worst over all inputs): 0 valid, 1 warning, 2 invalid, 3 error.
 """
 from __future__ import annotations
@@ -38,6 +40,28 @@ def _read(path: str) -> str:
         return f.read()
 
 
+def _schema_export(a) -> int:
+    from .schema import export_schema
+    try:
+        text, names, missing = export_schema(tables=a.table, databases=a.database)
+    except ImportError:
+        print("querygate: schema export needs pyspark (or databricks-connect) installed", file=sys.stderr)
+        return EXIT_CODES["error"]
+    except Exception as e:
+        print(f"querygate: schema export failed: {type(e).__name__}: {e}", file=sys.stderr)
+        return EXIT_CODES["error"]
+    if a.output == "-":
+        sys.stdout.write(text)
+    else:
+        with open(a.output, "w", encoding="utf-8") as f:
+            f.write(text)
+    keyed = text.count("\n  PRIMARY KEY (")
+    print(f"querygate: exported {len(names)} table(s), {keyed} with a key, to {a.output}", file=sys.stderr)
+    for n in missing:
+        print(f"querygate: could not read {n}", file=sys.stderr)
+    return 0 if names else EXIT_CODES["error"]
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="querygate", description="Check Spark SQL before it runs.")
     p.add_argument("--version", action="version", version=f"querygate-spark {__version__}")
@@ -64,7 +88,18 @@ def main(argv=None) -> int:
                    help="no suggested fixes, even if QUERYGATE_SUGGEST is set")
     c.add_argument("-v", "--verbose", action="count", default=0,
                    help="trace every stage on stderr (-vv also prints the raw LLM response)")
+    sc = sub.add_parser("schema", help="schema file tools")
+    ssub = sc.add_subparsers(dest="schema_command", required=True)
+    ex = ssub.add_parser("export", help="write a schema file (CREATE TABLE with keys) from a Spark session")
+    ex.add_argument("--table", action="append", default=[], metavar="NAME", help="table to export (repeatable)")
+    ex.add_argument("--database", action="append", default=[], metavar="DB",
+                    help="export every table in this database or catalog.schema (repeatable); "
+                         "default: the current database when no --table is given")
+    ex.add_argument("-o", "--output", default="querygate-schema.sql",
+                    help="output file ('-' for stdout; default querygate-schema.sql)")
     a = p.parse_args(argv)
+    if a.command == "schema":
+        return _schema_export(a)
 
     from .dotenv import load_dotenv_once
     try:

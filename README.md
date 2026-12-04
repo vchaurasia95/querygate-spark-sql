@@ -207,6 +207,14 @@ You set the schema up once; QueryGate finds it on its own:
 - **A file in the project:** `querygate-schema.sql` (CREATE TABLE statements; keys from `PRIMARY KEY` / `UNIQUE`) and/or
   `querygate-schema.json` / `.yaml` (`tables: {orders: {keys: [[order_id]]}}`, useful to add keys a DDL does not declare).
   Or point `QUERYGATE_SCHEMA` at one or more files.
+- **A dbt project:** run QueryGate from the folder with `dbt_project.yml` and it reads `target/manifest.json` (written by
+  `dbt compile`, `run` or `build`). Keys come from `unique` tests, dbt_utils `unique_combination_of_columns` tests and
+  `primary_key` / `unique` constraints; columns from the documented ones. A `manifest.json` can also be passed with
+  `--schema`.
+- **Exported once from Spark:** `querygate schema export --database sales` (or `--table main.sales.orders`, repeatable)
+  writes `querygate-schema.sql` from the catalog, with Unity Catalog keys. Commit it so CI has the schema without Spark,
+  and add `PRIMARY KEY (...)` lines for tables whose keys are not declared in the catalog. Needs `pyspark` or
+  `databricks-connect`; in Python, `querygate_spark.schema.export_schema(spark, databases=["sales"])`.
 - **A running SparkSession** (notebooks, Databricks): QueryGate reads only the tables a query uses from the catalog, with
   Unity Catalog `PRIMARY KEY` / `UNIQUE` constraints as keys, and caches them.
 - **Explicitly:** `querygate check --schema schema.sql q.sql`, or `validate(sql, schema="schema.sql")` (also a dict,
