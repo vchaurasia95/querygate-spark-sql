@@ -235,7 +235,10 @@ fanout.sql: WARNING  (stage: rules, mode: rules)
 
 A table with no known key is never reported, so a missing key means a missed warning, not a false one. Row counts
 (`COUNT(*)`, `SUM(CASE WHEN ... THEN 1 ELSE 0 END)`) and DISTINCT aggregates are not reported: counting joined rows is
-usually intended. The check is static: it says rows *can* repeat under the declared keys, not that they did today.
+usually intended. Keys also follow derived tables: a subquery or CTE with GROUP BY or DISTINCT is keyed by those
+columns, and one filtered to the first row of each partition (`rn = 1` on `ROW_NUMBER() OVER (PARTITION BY user_id ...)`,
+or `QUALIFY ROW_NUMBER() ... = 1`) is keyed by its PARTITION BY columns. `RANK()` and `DENSE_RANK()` are not, since
+ties keep several rows at rank 1. The check is static: it says rows *can* repeat under the declared keys, not that they did today.
 In LLM mode the model also gets the columns and keys of the tables the query reads, after the SQL (the detection
 prompt is unchanged). When every table the query reads has a known key, the `join_fanout` rule decides fan-out on
 its own: an LLM warning about fan-out or duplicated rows is dropped (`-v` shows it under `merge`), and other LLM

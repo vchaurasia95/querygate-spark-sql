@@ -245,3 +245,38 @@ def test_llm_fanout_kept_when_a_table_has_no_keys(fake_litellm, schema):
 def test_llm_fanout_kept_without_schema(fake_litellm):
     _llm_warns(fake_litellm, "Joining orders causes a fan-out.")
     assert validate(SAFE_DISTINCT, mode="llm", schema=False).verdict == "warning"
+
+
+# --- ROW_NUMBER() = 1 keeps one row per partition ---------------------------------------
+RN_DDL = """CREATE TABLE orders (order_id INT PRIMARY KEY, user_id INT, amount DOUBLE);
+CREATE TABLE events (event_id INT PRIMARY KEY, user_id INT, ts TIMESTAMP, country STRING);"""
+RN = "ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY ts DESC)"
+RN_TAIL = "SELECT t.country, SUM(o.amount) FROM orders o JOIN t ON o.user_id = t.user_id"
+
+
+@pytest.mark.parametrize("sql", [
+    f"WITH t AS (SELECT *, {RN} AS rn FROM events) {RN_TAIL} WHERE t.rn = 1 GROUP BY t.country",
+    f"WITH t AS (SELECT *, {RN} AS rn FROM events) {RN_TAIL} AND t.rn <= 1 GROUP BY t.country",
+    f"WITH t AS (SELECT * FROM events QUALIFY {RN} = 1) {RN_TAIL} GROUP BY t.country",
+    f"WITH t AS (SELECT *, {RN} AS rn FROM events QUALIFY rn = 1) {RN_TAIL} GROUP BY t.country",
+    f"WITH r AS (SELECT *, {RN} AS rn FROM events), t AS (SELECT * FROM r WHERE rn = 1) {RN_TAIL} GROUP BY t.country",
+    f"SELECT e.country, SUM(o.amount) FROM orders o JOIN (SELECT event_id, user_id, country, {RN} AS rn "
+    "FROM events) e ON o.user_id = e.user_id AND e.rn = 1 GROUP BY e.country",
+])
+def test_row_number_one_fixes_partition_key(sql):
+    r = validate(sql, mode="rules", schema=Schema.from_ddl(RN_DDL))
+    assert "join_fanout" not in [m.rule for m in r.messages], sql
+
+
+@pytest.mark.parametrize("sql", [
+    f"WITH t AS (SELECT *, {RN} AS rn FROM events) {RN_TAIL} GROUP BY t.country",               # no filter
+    f"WITH t AS (SELECT *, {RN} AS rn FROM events) {RN_TAIL} WHERE t.rn <= 3 GROUP BY t.country",  # top 3
+    "WITH t AS (SELECT *, RANK() OVER (PARTITION BY user_id ORDER BY ts DESC) AS rn FROM events) "
+    f"{RN_TAIL} WHERE t.rn = 1 GROUP BY t.country",                                            # ties
+    "WITH t AS (SELECT user_id, country FROM (SELECT user_id, country, ROW_NUMBER() OVER "
+    "(PARTITION BY user_id, country ORDER BY ts) AS rn FROM events) WHERE rn = 1) "
+    "SELECT SUM(o.amount) FROM orders o JOIN t ON o.user_id = t.user_id",                      # finer grain
+])
+def test_row_number_filter_that_keeps_repeats_is_flagged(sql):
+    r = validate(sql, mode="rules", schema=Schema.from_ddl(RN_DDL))
+    assert "join_fanout" in [m.rule for m in r.messages], sql
