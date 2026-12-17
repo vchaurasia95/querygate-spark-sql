@@ -280,3 +280,114 @@ def test_row_number_one_fixes_partition_key(sql):
 def test_row_number_filter_that_keeps_repeats_is_flagged(sql):
     r = validate(sql, mode="rules", schema=Schema.from_ddl(RN_DDL))
     assert "join_fanout" in [m.rule for m in r.messages], sql
+
+
+# --- join_type_mismatch -------------------------------------------------------------------
+TY_DDL = """CREATE TABLE crm.customers (customer_id STRING, code VARCHAR(10), signup DATE, active BOOLEAN, raw BINARY);
+CREATE TABLE sales.orders (order_id BIGINT, customer_id BIGINT, amount DECIMAL(10,2), order_ts TIMESTAMP,
+  flag INT, cid STRING, signup_str STRING);
+CREATE TABLE ref.codes (code STRING, weight DOUBLE);"""
+
+
+def _types(sql):
+    r = validate(sql, mode="rules", schema=Schema.from_ddl(TY_DDL))
+    return r.verdict, [m for m in r.messages if m.rule == "join_type_mismatch"]
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.customer_id = c.customer_id",
+    "SELECT o.amount FROM sales.orders o LEFT JOIN crm.customers c ON c.customer_id <=> o.customer_id",
+    "SELECT amount FROM sales.orders JOIN crm.customers USING (customer_id)",
+    "SELECT o.amount FROM sales.orders o, crm.customers c WHERE c.customer_id = o.customer_id",
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.order_id = 1 AND o.customer_id = c.code",
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.signup_str = c.signup",      # string vs date
+    "SELECT o.amount FROM sales.orders o JOIN ref.codes r ON o.cid = r.weight",                # string vs double
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.flag = c.active",           # ANSI only
+])
+def test_join_type_mismatch_warns(sql):
+    verdict, msgs = _types(sql)
+    assert verdict == "warning" and len(msgs) == 1 and msgs[0].severity == "warning", sql
+
+
+def test_join_type_mismatch_message_names_columns_types_and_spark_errors():
+    _, (m,) = _types("SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.customer_id = c.customer_id")
+    assert "sales.orders.customer_id (BIGINT)" in m.text and "crm.customers.customer_id (STRING)" in m.text
+    assert "CAST_INVALID_INPUT" in m.text and "silently drop" in m.text
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.order_id = c.signup",       # number vs date
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.flag = c.raw",              # number vs binary
+])
+def test_join_type_mismatch_that_spark_cannot_analyze_is_invalid(sql):
+    verdict, msgs = _types(sql)
+    assert verdict == "invalid" and msgs and "DATATYPE_MISMATCH" in msgs[0].text, sql
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.cid = c.customer_id",       # string = string
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.cid = c.code",              # string = varchar
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.order_ts = c.signup",       # timestamp = date
+    "SELECT o.amount FROM sales.orders o JOIN ref.codes r ON o.amount = r.weight",             # decimal = double
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c "
+    "ON o.customer_id = CAST(c.customer_id AS BIGINT)",                                        # explicit cast
+    "SELECT o.amount FROM sales.orders o JOIN crm.customers c ON c.customer_id = c.code",      # same table
+    "SELECT o.amount FROM sales.orders o JOIN other.t x ON o.customer_id = x.customer_id",     # type unknown
+    "SELECT o.amount FROM sales.orders o JOIN (SELECT CAST(customer_id AS BIGINT) AS customer_id "
+    "FROM crm.customers) c ON o.customer_id = c.customer_id",                                  # cast in subquery
+    "WITH c AS (SELECT COUNT(*) AS customer_id FROM crm.customers) "
+    "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.customer_id",             # expression: unknown
+    "WITH c AS (SELECT customer_id FROM crm.customers UNION ALL SELECT customer_id FROM sales.orders) "
+    "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.customer_id",             # branches disagree
+])
+def test_no_join_type_mismatch(sql):
+    _, msgs = _types(sql)
+    assert msgs == [], sql
+
+
+def test_join_type_mismatch_silent_when_types_unknown():
+    s = Schema.from_mapping({"tables": {"a": {"columns": ["id"]}, "b": {"columns": {"id": "bigint"}}}})
+    r = validate("SELECT * FROM a JOIN b ON a.id = b.id", mode="rules", schema=s)
+    assert "join_type_mismatch" not in [m.rule for m in r.messages]
+
+
+def test_join_type_mismatch_needs_a_schema():
+    r = validate("SELECT o.amount FROM sales.orders o JOIN crm.customers c ON o.customer_id = c.customer_id",
+                 mode="rules", schema=False)
+    assert r.verdict == "valid"
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT o.amount FROM sales.orders o JOIN (SELECT customer_id FROM crm.customers) c "
+    "ON o.customer_id = c.customer_id",                                                        # subquery
+    "WITH c AS (SELECT customer_id AS cust FROM crm.customers WHERE active) "
+    "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.cust",                    # CTE, renamed
+    "WITH c AS (SELECT * FROM crm.customers) "
+    "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.customer_id",             # SELECT *
+    "WITH c0 AS (SELECT customer_id, name FROM crm.customers), c AS (SELECT c0.* FROM c0) "
+    "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.customer_id",             # chained CTEs
+    "WITH c AS (SELECT customer_id FROM crm.customers GROUP BY customer_id) "
+    "SELECT o.amount FROM sales.orders o JOIN c USING (customer_id)",                          # GROUP BY, USING
+    "WITH c AS (SELECT CAST(customer_id AS STRING) AS customer_id FROM sales.orders) "
+    "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.customer_id",             # CAST to STRING
+    "WITH c AS (SELECT customer_id FROM crm.customers UNION ALL SELECT code FROM crm.customers) "
+    "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.customer_id",             # UNION, all strings
+    "WITH o2 AS (SELECT * FROM sales.orders), c AS (SELECT * FROM crm.customers) "
+    "SELECT o2.amount FROM o2 JOIN c ON o2.customer_id = c.customer_id",                       # both sides derived
+])
+def test_join_type_mismatch_follows_subqueries_and_ctes(sql):
+    _, msgs = _types(sql)
+    assert len(msgs) == 1 and msgs[0].severity == "warning", sql
+
+
+def test_join_type_mismatch_message_names_derived_column_origin():
+    _, (m,) = _types("WITH c AS (SELECT customer_id AS cust FROM crm.customers) "
+                     "SELECT o.amount FROM sales.orders o JOIN c ON o.customer_id = c.cust")
+    assert "c.cust (STRING, from crm.customers.customer_id)" in m.text, m.text
+    assert "sales.orders.customer_id (BIGINT)" in m.text
+
+
+def test_join_type_mismatch_inside_a_subquery():
+    _, msgs = _types("SELECT * FROM (SELECT o.amount FROM sales.orders o JOIN crm.customers c "
+                     "ON o.customer_id = c.customer_id) t")
+    assert len(msgs) == 1

@@ -1,7 +1,7 @@
 """Optional schema: tables, columns and keys, so rules can check what the SQL text alone cannot.
 
-Without a schema QueryGate behaves as before. With one, three more rules run
-(see schema_rules.py): join fan-out, unknown column and unknown table. In LLM
+Without a schema QueryGate behaves as before. With one, four more rules run
+(see schema_rules.py): join fan-out, unknown column, unknown table and join type mismatch. In LLM
 mode the model also sees the schema of the tables the query reads.
 
 Where the schema comes from (first match wins, see `resolve_schema`):
