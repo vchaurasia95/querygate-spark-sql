@@ -2,6 +2,16 @@
 
 All notable changes to `querygate-spark`.
 
+## Unreleased
+- **`join_type_mismatch` (schema-aware).** A join condition (ON, USING, or an equality between two tables in WHERE)
+  that compares columns of different types per the schema, such as a STRING `customer_id` with a BIGINT one. Spark
+  casts the STRING side: with ANSI on (the default from Spark 4.0) a value that does not parse fails the query with
+  CAST_INVALID_INPUT; with ANSI off it becomes NULL and the row silently drops out of an inner join. Warning for
+  STRING against a number, date, timestamp or boolean, and for a number against a boolean (fails only with ANSI on);
+  invalid for a number against a DATE / TIMESTAMP or BINARY against a non-string (DATATYPE_MISMATCH at analysis).
+  Checked on Spark 4.0.1 with ANSI on and off. Silent when either type is unknown, and when one side has an explicit
+  CAST. Columns of derived tables (subqueries, CTEs) are not traced yet.
+
 ## 0.7.2 (2026-12-04)
 - `join_fanout`: a derived table filtered to the first `ROW_NUMBER()` of each partition (`rn = 1`, `rn <= 1`, or
   `QUALIFY ROW_NUMBER() ... = 1`) is keyed by its PARTITION BY columns. The common "latest row per user" dedup no

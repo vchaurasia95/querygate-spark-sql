@@ -194,13 +194,14 @@ turns suggestions off even when `QUERYGATE_SUGGEST` is set.
 
 Some wrong answers can't be seen in the SQL text. `SUM(o.amount)` after `JOIN order_items i ON o.order_id = i.order_id`
 is right if each order has one item and wrong (counted once per item) if it has several. Only the schema's keys
-say which. Give QueryGate a schema once and three more checks run, with no LLM:
+say which. Give QueryGate a schema once and four more checks run, with no LLM:
 
 | Rule | Verdict | Catches |
 |---|---|---|
 | `join_fanout` | warning | SUM / AVG / COUNT(col) over rows that a join repeats: a joined table is not joined on one of its keys |
 | `unknown_column` | invalid | A column the table does not have (Spark fails with UNRESOLVED_COLUMN) |
 | `unknown_table` | warning | A table the schema does not describe (schemas are often partial) |
+| `join_type_mismatch` | warning / invalid | A join compares columns of different types, e.g. a STRING id with a BIGINT id. Spark casts the string: with ANSI on (default in 4.0) a value that does not parse fails the query (CAST_INVALID_INPUT); with ANSI off it becomes NULL and the row silently drops out of the join. Invalid when Spark cannot compare the types at all (a number with a DATE, DATATYPE_MISMATCH) |
 
 You set the schema up once; QueryGate finds it on its own:
 

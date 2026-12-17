@@ -11,6 +11,14 @@
   unqualified column that no table in its FROM has (when all of them are fully known).
 - unknown_table (warning): a table the schema does not describe. A warning, because a
   schema file often covers only part of a warehouse.
+- join_type_mismatch: a join condition (ON, USING, or an equality between two tables in
+  WHERE) compares columns whose schema types do not match. STRING against a number, date,
+  timestamp or boolean is a warning: Spark casts the string side, so with ANSI on (the
+  default from Spark 4.0) a value that does not parse fails the query with
+  CAST_INVALID_INPUT, and with ANSI off it becomes NULL and the row silently drops out of
+  the join. A number against a date or timestamp, or BINARY against anything but STRING /
+  BINARY, is invalid (DATATYPE_MISMATCH at analysis); a number against a boolean fails only
+  with ANSI on, so it is a warning. Silent when either type is unknown.
 """
 from __future__ import annotations
 
@@ -351,6 +359,90 @@ def _fanout(scope: Scope, sources: dict, findings: list):
             fn))
 
 
+_TYPE_FAMILY = {
+    "string": "string", "varchar": "string", "char": "string", "text": "string",
+    "tinyint": "number", "byte": "number", "smallint": "number", "short": "number", "int": "number",
+    "integer": "number", "bigint": "number", "long": "number", "float": "number", "real": "number",
+    "double": "number", "decimal": "number", "dec": "number", "numeric": "number",
+    "date": "datetime", "timestamp": "datetime", "timestamp_ntz": "datetime", "timestamp_ltz": "datetime",
+    "boolean": "boolean", "bool": "boolean", "binary": "binary",
+}
+
+
+def _type_family(ty):
+    """'string' | 'number' | 'datetime' | 'boolean' | 'binary', or None (unknown, complex, interval)."""
+    if not ty:
+        return None
+    base = re.split(r"[\s(<]", ty.strip().lower(), maxsplit=1)[0]
+    return _TYPE_FAMILY.get(base)
+
+
+def _mismatch(f1, f2):
+    """Severity for comparing two type families in a join, or None when Spark handles it."""
+    if f1 == f2 or None in (f1, f2):
+        return None
+    pair = {f1, f2}
+    if "string" in pair:
+        return None if "binary" in pair else "warning"
+    if pair == {"number", "boolean"}:
+        return "warning"   # DATATYPE_MISMATCH with ANSI on; with ANSI off 0/1 compare as booleans
+    return "invalid"       # number vs date/timestamp, binary vs non-string: DATATYPE_MISMATCH
+
+
+def _column_type(alias, name, sources):
+    s = sources.get(alias)
+    if s is None or s.kind != "table" or s.table is None:
+        return None
+    return s.table.columns.get(name) or None
+
+
+def _join_types(scope: Scope, sources: dict, findings: list):
+    sel = scope.expression
+    if not isinstance(sel, exp.Select) or len(sources) < 2:
+        return
+    pairs = []   # ((alias, col), (alias, col), text)
+    where = sel.args.get("where")
+    preds = list(_conjuncts(where.this if where is not None else None))
+    for j in sel.args.get("joins") or []:
+        preds += _conjuncts(j.args.get("on"))
+        alias = j.this.alias_or_name if isinstance(j.this, (exp.Table, exp.Subquery)) else None
+        for u in j.args.get("using") or []:
+            name = u.name.lower()
+            for a, s in sources.items():
+                if a != alias and s.columns is not None and name in s.columns:
+                    pairs.append(((a, name), (alias, name), f"USING ({u.name})"))
+                    break
+    for p in preds:
+        if not isinstance(p, (exp.EQ, exp.NullSafeEQ)):
+            continue
+        if not (isinstance(p.left, exp.Column) and isinstance(p.right, exp.Column)):
+            continue  # an explicit CAST on either side is the fix, so it is not reported
+        sides = [(_resolve(c, sources), c.name.lower()) for c in (p.left, p.right)]
+        if None in (sides[0][0], sides[1][0]) or sides[0][0] == sides[1][0]:
+            continue
+        pairs.append((sides[0], sides[1], p.sql(dialect="spark")))
+    for (a1, c1), (a2, c2), text in pairs:
+        t1, t2 = _column_type(a1, c1, sources), _column_type(a2, c2, sources)
+        sev = _mismatch(_type_family(t1), _type_family(t2))
+        if sev is None:
+            continue
+        n1, n2 = f"{sources[a1].name}.{c1}", f"{sources[a2].name}.{c2}"
+        what = f"{text} compares {n1} ({t1.upper()}) with {n2} ({t2.upper()})"
+        if sev == "invalid":
+            msg = (f"{what}. Spark cannot compare these types and fails with "
+                   f"DATATYPE_MISMATCH. Join on columns of matching types.")
+        elif "boolean" in (_type_family(t1), _type_family(t2)) and "string" not in (_type_family(t1), _type_family(t2)):
+            msg = (f"{what}. With ANSI mode on (the default from Spark 4.0) Spark fails with "
+                   f"DATATYPE_MISMATCH. CAST one side to the other's type.")
+        else:
+            other = t2 if _type_family(t1) == "string" else t1
+            msg = (f"{what}. Spark casts the STRING side to {other.upper()}: with ANSI mode on (the default "
+                   f"from Spark 4.0) any value that does not parse fails the query with CAST_INVALID_INPUT, "
+                   f"and with ANSI off it becomes NULL and those rows silently drop out of the join. "
+                   f"Store both keys with the same type, or CAST explicitly (TRY_CAST to skip bad values).")
+        findings.append(Finding("join_type_mismatch", sev, msg, text))
+
+
 def _unknowns(scope: Scope, sources: dict, findings: list):
     for a, s in sources.items():
         if s.kind == "unknown" and s.name:
@@ -392,6 +484,7 @@ def check(tree, schema) -> list:
             sources = {a: _source(a, s, schema) for a, (_, s) in scope.selected_sources.items()
                        if not (isinstance(s, Scope) and s.is_udtf)}
             _fanout(scope, sources, findings)
+            _join_types(scope, sources, findings)
             _unknowns(scope, sources, findings)
         except Exception:
             continue
