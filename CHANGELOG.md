@@ -9,8 +9,10 @@ All notable changes to `querygate-spark`.
   CAST_INVALID_INPUT; with ANSI off it becomes NULL and the row silently drops out of an inner join. Warning for
   STRING against a number, date, timestamp or boolean, and for a number against a boolean (fails only with ANSI on);
   invalid for a number against a DATE / TIMESTAMP or BINARY against a non-string (DATATYPE_MISMATCH at analysis).
-  Checked on Spark 4.0.1 with ANSI on and off. Silent when either type is unknown, and when one side has an explicit
-  CAST. Columns of derived tables (subqueries, CTEs) are not traced yet.
+  Checked on Spark 4.0.1 with ANSI on and off. Types follow subqueries and CTEs: a column passed through (by name,
+  renamed, or via `*`, across chained CTEs) keeps its table's type, `CAST(x AS t)` has type t, and a UNION column is
+  typed when all branches agree; the message names where the column comes from. Silent when either type is unknown
+  (an expression, or a table without column types), and when one side of the join has an explicit CAST.
 
 ## 0.7.2 (2026-12-04)
 - `join_fanout`: a derived table filtered to the first `ROW_NUMBER()` of each partition (`rn = 1`, `rn <= 1`, or

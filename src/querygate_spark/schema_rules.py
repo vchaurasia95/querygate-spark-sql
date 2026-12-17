@@ -18,7 +18,8 @@
   CAST_INVALID_INPUT, and with ANSI off it becomes NULL and the row silently drops out of
   the join. A number against a date or timestamp, or BINARY against anything but STRING /
   BINARY, is invalid (DATATYPE_MISMATCH at analysis); a number against a boolean fails only
-  with ANSI on, so it is a warning. Silent when either type is unknown.
+  with ANSI on, so it is a warning. Types follow subqueries and CTEs (columns passed through,
+  also via *, and CAST(x AS t); UNION branches when they agree). Silent when a type is unknown.
 """
 from __future__ import annotations
 
@@ -56,6 +57,9 @@ class _Source:
         self.keys = keys or []      # list of frozenset; empty = unknown
         self.kind = kind            # "table" | "derived" | "unknown"
         self.ranks = {}             # ROW_NUMBER() column -> frozenset of its PARTITION BY columns
+        self.types = {}             # column -> (type string, "table.column" it comes from)
+        if table is not None:
+            self.types = {c: (ty, f"{name}.{c}") for c, ty in table.columns.items() if ty}
 
 
 def _table_name(t: exp.Table) -> str:
@@ -86,12 +90,65 @@ def _row_number_partition(e):
     return None
 
 
-def _derived_info(scope: Scope, schema):
+def _inner_sources(scope: Scope, schema) -> dict:
+    return {a: _source(a, s, schema) for a, (_, s) in scope.selected_sources.items()
+            if not (isinstance(s, Scope) and s.is_udtf)}
+
+
+def _projection_types(scope: Scope, inner: dict, schema) -> list:
+    """(output name, (type, origin) or None) for each output column of a derived table, in order.
+    A column passed through (also via *) keeps the type and origin of the column it projects,
+    CAST(x AS t) has type t, anything else is unknown. A UNION / INTERSECT / EXCEPT is typed by
+    position, only where every branch has the same type family. None if the columns are unknown."""
+    sel = scope.expression
+    if isinstance(sel, exp.SetOperation):
+        # set_operation_scopes in current sqlglot, union_scopes in older releases
+        parts = getattr(scope, "set_operation_scopes", None) or getattr(scope, "union_scopes", None) or []
+        branches = [_projection_types(b, _inner_sources(b, schema), schema) for b in parts]
+        if len(branches) < 2 or any(br is None or len(br) != len(branches[0]) for br in branches):
+            return None
+        out = []
+        for i, (name, v) in enumerate(branches[0]):
+            vals = [br[i][1] for br in branches]
+            fams = {_type_family(x[0]) if x else None for x in vals}
+            out.append((name, v if len(fams) == 1 and None not in fams else None))
+        return out
+    if not isinstance(sel, exp.Select):
+        return None
+    out = []
+    for p in sel.expressions:
+        if isinstance(p, exp.Star) or (isinstance(p, exp.Column) and isinstance(p.this, exp.Star)):
+            srcs = [inner[p.table]] if isinstance(p, exp.Column) and p.table in inner else list(inner.values())
+            for src in srcs:
+                if src.columns is None:
+                    return None
+                out += [(c, src.types.get(c)) for c in sorted(src.columns)]
+            continue
+        body = p.this if isinstance(p, exp.Alias) else p
+        while isinstance(body, exp.Paren):
+            body = body.this
+        v = None
+        if isinstance(body, exp.Column):
+            a = _resolve(body, inner)
+            if a is not None:
+                v = inner[a].types.get(body.name.lower())
+        elif isinstance(body, exp.Cast) and body.args.get("to") is not None:
+            v = (body.args["to"].sql(dialect="spark").lower(), None)
+        out.append(((p.alias_or_name or "").lower(), v))
+    return out
+
+
+def _derived_types(scope: Scope, inner: dict, schema) -> dict:
+    return {n: v for n, v in _projection_types(scope, inner, schema) or [] if n and v is not None}
+
+
+def _derived_info(scope: Scope, schema, inner=None):
     """Columns, keys and ROW_NUMBER() columns of a derived table (subquery or CTE)."""
     sel = scope.expression
     if not isinstance(sel, exp.Select):
         return None, [], {}
-    inner = {a: _source(a, s, schema) for a, (_, s) in scope.selected_sources.items()}
+    if inner is None:
+        inner = _inner_sources(scope, schema)
     outs, origin, own_rank = set(), {}, {}
     for p in sel.expressions:
         if isinstance(p, exp.Star) or (isinstance(p, exp.Column) and isinstance(p.this, exp.Star)):
@@ -197,9 +254,11 @@ def _source(alias, src, schema) -> _Source:
             return _Source(alias, name)
         return _Source(alias, name, t, set(t.columns) or None, list(t.keys), "table")
     if isinstance(src, Scope):
-        cols, keys, ranks = _derived_info(src, schema)
+        inner = _inner_sources(src, schema) if isinstance(src.expression, exp.Select) else {}
+        cols, keys, ranks = _derived_info(src, schema, inner)
         out = _Source(alias, None, None, cols, keys, "derived")
         out.ranks = ranks
+        out.types = _derived_types(src, inner, schema)
         return out
     return _Source(alias)
 
@@ -390,10 +449,15 @@ def _mismatch(f1, f2):
 
 
 def _column_type(alias, name, sources):
+    """(type, label) of a column, e.g. ("string", "c.customer_id (STRING, from crm.customers.customer_id)")."""
     s = sources.get(alias)
-    if s is None or s.kind != "table" or s.table is None:
-        return None
-    return s.table.columns.get(name) or None
+    v = s.types.get(name) if s is not None else None
+    if v is None:
+        return None, None
+    ty, origin = v
+    if s.kind == "table":
+        return ty, f"{origin} ({ty.upper()})"
+    return ty, f"{alias}.{name} ({ty.upper()}" + (f", from {origin})" if origin else ")")
 
 
 def _join_types(scope: Scope, sources: dict, findings: list):
@@ -422,12 +486,11 @@ def _join_types(scope: Scope, sources: dict, findings: list):
             continue
         pairs.append((sides[0], sides[1], p.sql(dialect="spark")))
     for (a1, c1), (a2, c2), text in pairs:
-        t1, t2 = _column_type(a1, c1, sources), _column_type(a2, c2, sources)
+        (t1, n1), (t2, n2) = _column_type(a1, c1, sources), _column_type(a2, c2, sources)
         sev = _mismatch(_type_family(t1), _type_family(t2))
         if sev is None:
             continue
-        n1, n2 = f"{sources[a1].name}.{c1}", f"{sources[a2].name}.{c2}"
-        what = f"{text} compares {n1} ({t1.upper()}) with {n2} ({t2.upper()})"
+        what = f"{text} compares {n1} with {n2}"
         if sev == "invalid":
             msg = (f"{what}. Spark cannot compare these types and fails with "
                    f"DATATYPE_MISMATCH. Join on columns of matching types.")
